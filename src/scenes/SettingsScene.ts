@@ -1,5 +1,6 @@
 import { audio } from '../audio/AudioEngine';
 import { addBackdrop } from '../entities/Backdrop';
+import { LEVELS } from '../levels';
 import { persist, resetSave, save, totals } from '../systems/save';
 import { Dialog } from '../ui/dialog';
 import { Button, DARK, label, panel, title } from '../ui/widgets';
@@ -28,7 +29,7 @@ export class SettingsScene extends BaseScene {
 
     const scores = Object.values(save.results.classic).map((r) => r.score);
     const facts: [string, string | number][] = [
-      ['Levels completed', `${t.levels} / 30`], ['Stars', `${t.stars} / 90`], ['Best level score', Math.max(0, ...scores).toLocaleString('en')],
+      ['Levels completed', `${t.levels} / ${LEVELS.length}`], ['Stars', `${t.stars} / ${LEVELS.length * 3}`], ['Best level score', Math.max(0, ...scores).toLocaleString('en')],
       ['Launches', s.launches], ['Eggs broken', s.breaks], ['Ink used in wins', Math.round(s.ink).toLocaleString('en')], ['Time on wins', `${Math.floor(s.seconds / 60)}m ${s.seconds % 60}s`],
     ];
     facts.forEach(([k, v], i) => {

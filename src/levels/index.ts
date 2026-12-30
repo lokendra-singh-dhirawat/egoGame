@@ -3,12 +3,14 @@ import { drawSolution } from '../systems/Drawing';
 import { farm } from './farm';
 import { forest } from './forest';
 import { snow } from './snow';
+import { volcano } from './volcano';
 import type { Level, Theme } from './types';
 
 export interface World { theme: Theme; name: string; levels: Level[] }
 
 export const WORLDS: World[] = [
   { theme: 'farm', name: 'Green Farm', levels: farm },
+  { theme: 'volcano', name: 'Volcano Island', levels: volcano },
   { theme: 'forest', name: 'Mystery Forest', levels: forest },
   { theme: 'snow', name: 'Frozen Mountains', levels: snow },
 ];

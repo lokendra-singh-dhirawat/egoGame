@@ -2,7 +2,7 @@ import { block, boulder, ceiling, FAR_LEFT as L, FAR_RIGHT as R, ground, makeLev
 
 const specs: LevelSpec[] = [
   {
-    name: 'First Tumble', tip: 'Draw a slide from the grass to the nest, then press Play.',
+    name: 'First Tumble', tip: 'Draw a slide from the grass to the nest. He sets off when you let go!',
     egg: [270, 210], nest: [690, 600],
     solids: [ground([[L, 350], [190, 350]]), ground([[560, 600], [R, 600]])],
     solution: [[[186, 352], [400, 462], [620, 535]]],
@@ -89,7 +89,7 @@ const specs: LevelSpec[] = [
     ],
     hazards: [water(550, 690, 620)],
     movers: [mover(335, 590, 150, 0, -245, 6, { angle: 0.13, phase: -2.1 })],
-    solution: [[[84, 256], [160, 350], [246, 490]], [[544, 416], [696, 484]]],
+    solution: [[[87, 241], [158, 345], [260, 485]], [[553, 424], [688, 467]]],
   },
 ];
 

@@ -6,8 +6,8 @@ import type { Pt } from '../utils/geometry';
 import { block, FAR_LEFT as L, FAR_RIGHT as R, ground, makeLevel, peg, water, type LevelSpec } from './build';
 import type { Level, Theme } from './types';
 
-const SURFACE: Record<Theme, MaterialName> = { farm: 'grass', forest: 'grass', snow: 'snow', desert: 'sand', space: 'moon' };
-const SOFT: Record<Theme, MaterialName> = { farm: 'hay', forest: 'hay', snow: 'snow', desert: 'hay', space: 'hay' };
+const SURFACE: Record<Theme, MaterialName> = { farm: 'grass', forest: 'grass', snow: 'snow', desert: 'sand', space: 'moon', volcano: 'grass' };
+const SOFT: Record<Theme, MaterialName> = { farm: 'hay', forest: 'hay', snow: 'snow', desert: 'hay', space: 'hay', volcano: 'hay' };
 const THEMES: Theme[] = ['desert', 'space', 'farm', 'snow', 'forest'];
 
 type Recipe = (n: (lo: number, hi: number) => number, top: MaterialName, soft: MaterialName) => LevelSpec;

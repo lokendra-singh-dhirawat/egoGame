@@ -21,6 +21,13 @@ export const CRACK_SPEED = 430;
 /** Impact speed that breaks a fresh egg outright. */
 export const BREAK_SPEED = 720;
 
+/** Blast reach in px. Closer than TNT_DEADLY and the egg is gone; further out it is thrown. */
+export const TNT_REACH = 190;
+export const TNT_DEADLY = 52;
+export const TNT_SIZE = 44;
+export const TNT_FUSE = 0.9;
+export const BOMB_R = 13;
+
 export const NEST_W = 124;
 export const NEST_H = 40;
 export const SETTLE_TIME = 0.5;
@@ -45,6 +52,7 @@ export const MATERIALS = {
   mushroom: { friction: 0.5, restitution: 0.8, hardness: 0.15, sticky: false },
   ice: { friction: 0.01, restitution: 0.05, hardness: 0.9, sticky: false },
   snow: { friction: 1, restitution: 0, hardness: 0.45, sticky: true },
+  brick: { friction: 0.5, restitution: 0.1, hardness: 1, sticky: false },
   sand: { friction: 0.9, restitution: 0, hardness: 0.5, sticky: true },
   moon: { friction: 0.6, restitution: 0.1, hardness: 0.8, sticky: true },
 } satisfies Record<string, Material>;

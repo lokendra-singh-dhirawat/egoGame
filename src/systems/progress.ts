@@ -10,8 +10,12 @@ export const MODE_INFO: Record<ListMode, { name: string; blurb: string }> = {
   perfect: { name: 'Perfect Save', blurb: 'One crack and it is over.' },
 };
 
+/** While developing, http://localhost:5173/?all opens every level. The published game has no such door. */
+const ALL_OPEN = import.meta.env.DEV && globalThis.location?.search === '?all';
+
 /** Classic opens level by level; the other modes open once a level is beaten in Classic. */
 export function isOpen(mode: ListMode, level: Level): boolean {
+  if (ALL_OPEN) return true;
   const i = LEVELS.indexOf(level), beaten = save.results.classic;
   return mode === 'classic' ? i === 0 || !!beaten[LEVELS[i - 1].id] || !!beaten[level.id] : !!beaten[level.id];
 }

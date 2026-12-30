@@ -80,3 +80,34 @@ export function paintBranch(c: Ctx, w: number): void {
   for (const [k, s] of [[0.2, -1], [0.55, -1], [0.8, 1]]) ellipse(c, 8 + w * k, 18 + s * 9, 12, 6, '#62b46a', s * 0.6);
   ellipse(c, 14, 18, 4, 7, '#dcb587');
 }
+
+export function paintBricks(c: Ctx, w: number, h: number): void {
+  c.save(); roundRect(c, 4, 4, w, h, 4); c.clip();
+  c.fillStyle = '#7d4038'; c.fillRect(4, 4, w, h);
+  for (let y = 4, row = 0; y < h + 4; y += 16, row++) for (let x = 4 - (row % 2) * 13; x < w + 4; x += 26) { c.fillStyle = (row + Math.round(x)) % 3 ? '#e08763' : '#ee9c74'; c.fillRect(x + 1.5, y + 1.5, 23, 13); }
+  c.restore();
+  // Cracks hint that a good bang would bring it down.
+  c.strokeStyle = '#5c2c2a'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(4 + w * 0.3, 4); c.lineTo(4 + w * 0.6, 4 + h * 0.22); c.lineTo(4 + w * 0.35, 4 + h * 0.45); c.lineTo(4 + w * 0.7, 4 + h * 0.7); c.stroke();
+  c.lineWidth = 3; roundRect(c, 4, 4, w, h, 4); c.stroke();
+}
+
+export const TNT_PIC = 76;
+export function paintTnt(c: Ctx): void {
+  c.strokeStyle = '#e8d9b8'; c.lineWidth = 4; c.beginPath(); c.moveTo(38, 18); c.quadraticCurveTo(40, 6, 52, 8); c.stroke();
+  c.fillStyle = gradient(c, 16, 60, '#ff7a6b', '#d23c45'); roundRect(c, 16, 16, 44, 44, 7); c.fill(); c.strokeStyle = '#7c1f33'; c.lineWidth = 3; c.stroke();
+  c.fillStyle = '#fff3dc'; c.fillRect(17.5, 28, 41, 19);
+  c.fillStyle = '#7c1f33'; c.font = '800 17px "Baloo 2", sans-serif'; c.textAlign = 'center'; c.fillText('TNT', 38, 43.5);
+}
+
+export const KEY_PIC = 84;
+export function paintKey(c: Ctx, label?: string): void {
+  const glow = c.createRadialGradient(42, 42, 8, 42, 42, 40);
+  glow.addColorStop(0, 'rgba(255,240,160,.9)'); glow.addColorStop(1, 'rgba(255,240,160,0)'); c.fillStyle = glow; c.fillRect(0, 0, 84, 84);
+  if (label) {
+    ellipse(c, 42, 42, 27, 27, '#8a5a1c'); ellipse(c, 42, 41, 23, 23, gradient(c, 18, 64, '#ffe98f', '#ffb52e'));
+    c.fillStyle = '#5c3413'; c.font = '800 32px "Baloo 2", sans-serif'; c.textAlign = 'center'; c.fillText(label, 42, 52);
+    return;
+  }
+  const draw = (colour: string, width: number) => { c.strokeStyle = colour; c.lineWidth = width; c.beginPath(); c.arc(42, 28, 10, 0, Math.PI * 2); c.moveTo(42, 38); c.lineTo(42, 66); c.moveTo(42, 64); c.lineTo(52, 64); c.moveTo(42, 54); c.lineTo(50, 54); c.stroke(); };
+  draw('#8a5a1c', 12); draw('#ffd24a', 6.5);
+}

@@ -72,7 +72,7 @@ export interface LevelSpec extends Partial<Omit<Level, 'egg' | 'nest' | 'solutio
 
 export function makeLevel(id: string, theme: Theme, spec: LevelSpec): Level {
   return {
-    solids: [], hazards: [], movers: [], swings: [], fallers: [], winds: [], seesaws: [],
+    solids: [], hazards: [], movers: [], swings: [], fallers: [], winds: [], seesaws: [], basins: [], geysers: [], keys: [], tnt: [], volcanoes: [],
     ...spec, id, theme, egg: pt(spec.egg), nest: pt(spec.nest), solution: spec.solution.map((s) => s.map(pt)),
   };
 }

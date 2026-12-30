@@ -9,6 +9,7 @@ const EARTH: Record<Theme, [string, string, string]> = {
   forest: ['#8a6a52', '#4b3a3a', 'rgba(35,25,30,.28)'],
   snow: ['#8ea0c6', '#566797', 'rgba(40,50,100,.2)'],
   desert: ['#e3a468', '#a5603c', 'rgba(120,60,30,.22)'],
+  volcano: ['#8a5a66', '#4a3047', 'rgba(35,15,35,.25)'],
   space: ['#8d7bb8', '#4b3b7c', 'rgba(30,20,70,.26)'],
 };
 const ROCK: [string, string] = ['#9aa3b5', '#5d667e'];
@@ -185,7 +186,7 @@ export function paintScenery(c: Ctx, level: Level): void {
   // A nest sunk into the ground gets a shaded hollow behind it instead of a view of the sky.
   const { x, y } = level.nest, inGround = (px: number) => level.solids.some((s) => s.kind === 'ground' && s.parts.some((p) => pointInPoly({ x: px, y: y - 18 }, p)));
   if (inGround(x - 68) && inGround(x + 68)) { c.fillStyle = gradient(c, y - 42, y, EARTH[level.theme][1], '#3d2836'); c.fillRect(x - 66, y - 38, 132, 40); }
-  level.solids.forEach((s, i) => paintSolid(c, s, level.theme, i * 131 + level.id.length * 17));
+  level.solids.forEach((s, i) => s.mat !== 'brick' && paintSolid(c, s, level.theme, i * 131 + level.id.length * 17));
   // Rails show where moving things travel, which is also where ink will not hold.
   c.save();
   c.setLineDash([4, 12]); c.lineWidth = 5; c.strokeStyle = 'rgba(255,255,255,.65)';

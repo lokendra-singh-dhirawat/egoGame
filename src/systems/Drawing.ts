@@ -1,5 +1,5 @@
-import { nestParts } from '../physics/Simulation';
-import { ANCHOR_GAP, EGG_TOP, FIELD_H, FIELD_W, INK_WIDTH, NEST_H, NEST_W } from '../physics/constants';
+import { nestParts, Simulation } from '../physics/Simulation';
+import { ANCHOR_GAP, EGG_TOP, TNT_SIZE, FIELD_H, FIELD_W, INK_WIDTH, NEST_H, NEST_W } from '../physics/constants';
 import { findAnchored } from '../physics/ink';
 import { moverAt, swingAt } from '../physics/motion';
 import type { Level } from '../levels/types';
@@ -27,6 +27,8 @@ export class Drawing {
       ...nestParts(level.nest),
       rectPoly(level.nest.x, level.nest.y - NEST_H / 2 - 4, NEST_W - 16, NEST_H + 8),
       ...level.hazards.map((h) => h.poly),
+      ...level.basins.filter((b) => b.liquid === 'lava').map((b) => [{ x: b.x1, y: b.y }, { x: b.x2, y: b.y }, { x: b.x2, y: b.bottom }, { x: b.x1, y: b.bottom }]),
+      ...level.tnt.map((t) => rectPoly(t.x, t.y, TNT_SIZE + 8, TNT_SIZE + 8)),
       ...level.movers.flatMap((m) => sweep((t) => moverAt(m, t), m.period, (p) => rectPoly(p.x, p.y, m.w + pad * 2, m.h + pad * 2, m.angle))),
       ...level.seesaws.map((s) => rectPoly(s.x, s.y, s.w + 8, 26, s.angle)),
     ];
@@ -36,6 +38,9 @@ export class Drawing {
       for (let i = 0; i < 40; i++) this.discs.push({ ...swingAt(s, (i / 40) * s.period), r: s.r + pad });
     }
   }
+
+  /** Keeps the pencil off the egg as it moves. */
+  followEgg(p: Pt): void { this.discs[0] = { ...this.discs[0], x: p.x, y: p.y }; }
 
   get used(): number {
     return this.strokes.reduce((n, s) => n + pathLength(s), 0) + (this.current ? pathLength(this.current) : 0);
@@ -126,14 +131,34 @@ export class Drawing {
   }
 }
 
+function drawStroke(d: Drawing, ctrl: Pt[]): void {
+  const path = curveThrough(ctrl, 6);
+  d.begin(path[0]);
+  for (const p of path.slice(1)) d.move(p);
+  d.end();
+}
+
 /** Draws control-point strokes the way a finger would, through the same rules as the player. */
 export function drawSolution(level: Level, strokes: Pt[][] = level.solution, budget = Infinity): Drawing {
   const d = new Drawing(level, budget);
-  for (const ctrl of strokes) {
-    const path = curveThrough(ctrl, 6);
-    d.begin(path[0]);
-    for (const p of path.slice(1)) d.move(p);
-    d.end();
-  }
+  for (const ctrl of strokes) drawStroke(d, ctrl);
   return d;
+}
+
+/** Plays a level to its end, drawing each line of the solution at its proper time. */
+export function playThrough(level: Level, strokes: Pt[][] = level.solution, budget = Infinity, each?: (s: Simulation) => void): { sim: Simulation; drawing: Drawing } {
+  const drawing = new Drawing(level, budget), at = (i: number) => level.solutionAt?.[i] ?? 0;
+  strokes.forEach((s, i) => { if (!at(i)) drawStroke(drawing, s); });
+  const sim = new Simulation(level, drawing.strokes), later = strokes.map((s, i) => ({ s, t: at(i) })).filter((l) => l.t > 0);
+  while (sim.status === 'running') {
+    sim.step();
+    each?.(sim);
+    while (later.length && sim.time >= later[0].t) {
+      const before = drawing.strokes.length;
+      drawing.followEgg(sim.egg.position);
+      drawStroke(drawing, later.shift()!.s);
+      sim.addInk(drawing.strokes.slice(before));
+    }
+  }
+  return { sim, drawing };
 }

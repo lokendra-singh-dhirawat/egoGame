@@ -8,6 +8,7 @@ export const PALETTES: Record<Theme, Palette> = {
   forest: { sky: ['#1f6f78', '#57ad97', '#d4e7a5'], far: '#4e9c8a', mid: '#347e6c', near: '#215c52', glow: '#f3ffc4' },
   snow: { sky: ['#5b7fd6', '#a3c4f3', '#f8e3ee'], far: '#a9bfe8', mid: '#c4d6f3', near: '#dfeafb', glow: '#ffffff' },
   desert: { sky: ['#f08a5d', '#f9c270', '#fdeebb'], far: '#e5a067', mid: '#dc8a54', near: '#c97445', glow: '#fff3c0' },
+  volcano: { sky: ['#4a3a86', '#d9698a', '#ffd08a'], far: '#a4577f', mid: '#4f9a86', near: '#2f7f6b', glow: '#fff0b8' },
   space: { sky: ['#1b1446', '#3d2b7d', '#8a55a6'], far: '#5b3f94', mid: '#46307d', near: '#342465', glow: '#ffe9ff' },
 };
 
@@ -107,6 +108,35 @@ function desert(c: Ctx, w: number, h: number, rnd: () => number): void {
   }
 }
 
+function palm(c: Ctx, x: number, y: number, s: number, lean: number): void {
+  const tx = x + lean * 34 * s, ty = y - 104 * s;
+  c.strokeStyle = '#8a5f43'; c.lineWidth = 10 * s; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + lean * 4 * s, y - 60 * s, tx, ty); c.stroke();
+  for (let i = 0; i < 7; i++) {
+    const a = Math.PI + (i / 6) * Math.PI, ex = tx + Math.cos(a) * 52 * s, ey = ty + Math.sin(a) * 22 * s + 22 * s;
+    c.beginPath(); c.moveTo(tx, ty); c.quadraticCurveTo(tx + Math.cos(a) * 34 * s, ty - 26 * s + Math.sin(a) * 14 * s, ex, ey); c.quadraticCurveTo(tx + Math.cos(a) * 24 * s, ty - 8 * s, tx, ty);
+    c.fillStyle = i % 2 ? '#4fb57a' : '#379a68'; c.fill();
+  }
+  for (const d of [-5, 5]) ellipse(c, tx + d * s, ty + 5 * s, 5 * s, 5 * s, '#6d4630');
+}
+
+function volcano(c: Ctx, w: number, h: number, rnd: () => number): void {
+  const P = PALETTES.volcano;
+  for (const [fx, size, col] of [[0.24, 0.24, '#c1708f'], [0.62, 0.44, P.far]] as const) {
+    const x = w * fx, top = h * (0.72 - size), rim = h * size * 0.17, foot = h * size * 0.95;
+    const glow = c.createRadialGradient(x, top, 4, x, top, h * size * 0.6);
+    glow.addColorStop(0, 'rgba(255,190,90,.75)'); glow.addColorStop(1, 'rgba(255,150,90,0)');
+    c.fillStyle = glow; c.fillRect(x - h * size, top - h * size, h * size * 2, h * size * 2);
+    c.beginPath(); c.moveTo(x - foot, h * 0.8); c.quadraticCurveTo(x - rim * 1.8, h * 0.6, x - rim, top); c.lineTo(x + rim, top); c.quadraticCurveTo(x + rim * 1.8, h * 0.6, x + foot, h * 0.8); c.fillStyle = col; c.fill();
+    c.strokeStyle = '#ff8a4c'; c.lineWidth = 9;
+    for (const k of [-0.5, 0.1, 0.6]) { c.beginPath(); c.moveTo(x + rim * k, top + 2); c.quadraticCurveTo(x + rim * k * 1.4, top + 50, x + rim * k * 2.6, top + h * size * (0.35 + Math.abs(k) * 0.3)); c.stroke(); }
+    ellipse(c, x, top, rim, rim * 0.24, '#ffcf6b');
+  }
+  ridge(c, w, h, h * 0.73, [[18, 160, 2]], P.mid);
+  for (let x = 40; x < w; x += 100 + rnd() * 120) palm(c, x, h * 0.75 + rnd() * 14, 0.55 + rnd() * 0.2, rnd() < 0.5 ? -1 : 1);
+  ridge(c, w, h, h * 0.86, [[16, 130, 1], [6, 40, 3]], gradient(c, h * 0.84, h, '#3f9a7c', P.near));
+  for (let x = 90; x < w; x += 230 + rnd() * 200) palm(c, x, h * 0.92, 1 + rnd() * 0.3, rnd() < 0.5 ? -1 : 1);
+}
+
 function space(c: Ctx, w: number, h: number, rnd: () => number): void {
   const P = PALETTES.space;
   for (let i = 0; i < 150; i++) ellipse(c, rnd() * w, rnd() * h * 0.85, 0.7 + rnd() * 1.9, 0.7 + rnd() * 1.9, `rgba(255,255,255,${0.3 + rnd() * 0.7})`);
@@ -131,7 +161,7 @@ export function paintBackdrop(c: Ctx, w: number, h: number, theme: Theme): void 
     halo.addColorStop(0, P.glow); halo.addColorStop(0.24, P.glow); halo.addColorStop(0.27, 'rgba(255,255,225,.35)'); halo.addColorStop(1, 'rgba(255,255,225,0)');
     c.fillStyle = halo; c.fillRect(x - 190, y - 190, 380, 380);
   }
-  ({ farm, forest, snow, desert, space })[theme](c, w, h, rnd);
+  ({ farm, forest, snow, desert, space, volcano })[theme](c, w, h, rnd);
 }
 
 export function paintCloud(c: Ctx): void {

@@ -32,7 +32,9 @@ async function open(options, saved) {
 const scene = (page, key) => page.waitForFunction((k) => { const s = window.__game.scene.getScene(k); return s.scene.isActive() && !s.cameras.main.fadeEffect.isRunning; }, key);
 const start = async (page, args) => {
   await page.evaluate((a) => { const g = window.__game; for (const s of g.scene.getScenes(true)) g.scene.stop(s.scene.key); g.scene.start('Game', a); }, args);
-  await scene(page, 'Game');
+  // The fade-in only costs time here; the phone run waits for real ones.
+  await page.waitForFunction(() => window.__game.scene.getScene('Game').scene.isActive());
+  await page.evaluate(() => window.__game.scene.getScene('Game').cameras.main.fadeEffect.reset());
 };
 const state = (page) => page.evaluate(() => { const s = window.__game.scene.getScene('Game'); return { phase: s.phase, status: s.sim?.status, reason: s.sim?.reason, strokes: s.drawing.strokes.length, damage: s.sim?.damage, level: s.level.id, dialog: !!s.dialog, tool: s.tool }; });
 /** Page positions of the hint drawing, exactly where a player's pointer would go. */
@@ -40,19 +42,29 @@ const plan = (page) => page.evaluate(() => { const s = window.__game.scene.getSc
 /** Page position of a button on a scene, found through the scene's own object. */
 const spot = (page, key, find) => page.evaluate(([k, f]) => { const s = window.__game.scene.getScene(k), b = new Function('s', `return ${f}`)(s), m = (b.root ?? b).getWorldTransformMatrix(), z = s.view.zoom / Math.min(2, window.devicePixelRatio); return [m.tx * z, m.ty * z]; }, [key, find]);
 /** Runs the level's own update loop quickly instead of waiting for it. */
-const finish = (page) => page.evaluate(() => { const s = window.__game.scene.getScene('Game'); for (let i = 0; i < 900 && s.phase === 'run'; i++) s.update(performance.now(), 50); });
+const finish = (page) => page.evaluate(() => { const s = window.__game.scene.getScene('Game'); s.paused = false; for (let i = 0; i < 900 && s.phase === 'run'; i++) s.update(performance.now(), 50); });
+/** Holds the level still, so that a slow test machine cannot change what happens. Drawing still works. */
+const freeze = (page) => page.evaluate(() => { window.__game.scene.getScene('Game').paused = true; });
+/** Plays a frozen level up to a moment, then holds it again. */
+const playTo = (page, t) => page.evaluate((until) => { const s = window.__game.scene.getScene('Game'); s.paused = false; while (s.phase === 'run' && s.sim.time < until) s.update(performance.now(), 1000 / 120); s.paused = true; }, t);
 const byText = (t) => `(function walk(l){for(const o of l){if(o.input?.enabled&&o.list?.some(c=>c.text===${JSON.stringify(t)}))return o;if(o.list){const r=walk(o.list);if(r)return r}}})(s.children.list)`;
 
 async function everyLevel(ids) {
   const page = await open({ viewport: { width: 590, height: 400 } });
   for (const levelId of ids) {
     await start(page, { mode: 'classic', levelId });
-    for (const st of await plan(page)) {
+    await freeze(page);
+    const lines = await plan(page), when = await page.evaluate(() => { const l = window.__game.scene.getScene('Game').level; return l.solution.map((_, i) => l.solutionAt?.[i] ?? 0); });
+    const atStart = when.filter((t) => !t).length;
+    if (!atStart) await page.mouse.click(...(await spot(page, 'Game', 's.playButton')));
+    for (const [i, st] of lines.entries()) {
+      if (when[i]) await playTo(page, when[i]);
       await page.mouse.move(...st[0]); await page.mouse.down();
-      for (const p of st.slice(1)) await page.mouse.move(...p, { steps: 2 });
+      for (const p of st.slice(1)) await page.mouse.move(...p);
       await page.mouse.up();
+      const { phase, strokes } = await state(page), expected = i + 1 < atStart ? 'draw' : 'run';
+      check(phase === expected && strokes === i + 1, `${levelId} after line ${i + 1}: ${phase} with ${strokes} lines, expected ${expected}`);
     }
-    await page.mouse.click(...(await spot(page, 'Game', 's.playButton')));
     await finish(page);
     const s = await state(page);
     check(s.status === 'won', `${levelId} by mouse: ${JSON.stringify(s)}`);
@@ -86,15 +98,22 @@ async function phone() {
 
   const [st] = await plan(page);
   await finger(st);
-  check((await state(page)).strokes === 1, 'a finger draws a line');
-  await shot('drawn');
-  await tap('Game', 's.tools.undo'); check((await state(page)).strokes === 0, 'undo removes it');
-  await finger(st);
+  let now = await state(page);
+  check(now.strokes === 1 && now.phase === 'run', 'lifting the finger draws the line and sets the egg off');
+  await finger(await page.evaluate(() => { const s = window.__game.scene.getScene('Game'), k = s.view.zoom / Math.min(2, window.devicePixelRatio); return [[600, 130], [660, 130], [720, 130]].map(([x, y]) => [(x + s.field.x) * k, (y + s.field.y) * k]); }));
+  now = await state(page);
+  check(now.strokes === 2 && now.phase === 'run', `a second line can be drawn while he moves: ${JSON.stringify(now)}`);
+  check(await page.evaluate(() => window.__game.scene.getScene('Game').sim.loose.length === 1), 'and it joins the run');
+  await shot('live');
+  const stop = async () => { await tap('Game', 's.playButton'); check((await state(page)).phase === 'draw', 'stop returns to drawing'); };
+  await stop();
+  await tap('Game', 's.tools.undo'); await tap('Game', 's.tools.undo'); check((await state(page)).strokes === 0, 'undo removes them');
+  await finger(st); await stop();
   await tap('Game', 's.tools.eraser'); await page.touchscreen.tap(...st[Math.floor(st.length / 2)]);
   check((await state(page)).strokes === 0, 'the eraser removes it');
-  await tap('Game', 's.tools.pencil'); await finger(st);
+  await tap('Game', 's.tools.pencil'); await finger(st); await stop();
   await tap('Game', 's.tools.reset'); check((await state(page)).strokes === 0, 'reset clears the page');
-  await finger(st);
+  await finger(st); await stop();
 
   // Turning the phone keeps the drawing; stopping mid-run keeps it too.
   await page.setViewportSize({ width: 844, height: 390 }); await page.waitForTimeout(500); await shot('landscape');
@@ -116,7 +135,7 @@ async function phone() {
 
 async function modesAndMenus() {
   const classic = {};
-  for (const w of ['farm', 'forest', 'snow']) for (let i = 1; i <= 10; i++) classic[`${w}-${i}`] = { stars: 1 + (i % 3), score: 2000, ink: 300, time: 20, attempts: 2 };
+  for (const w of ['farm', 'volcano', 'forest', 'snow']) for (let i = 1; i <= 10; i++) classic[`${w}-${i}`] = { stars: 1 + (i % 3), score: 2000, ink: 300, time: 20, attempts: 2 };
   const base = { version: 1, results: { classic, challenge: {}, perfect: {} } };
   const page = await open({ viewport: { width: 390, height: 844 } }, base);
   const click = async (key, find) => page.mouse.click(...(await spot(page, key, find)));
@@ -152,12 +171,13 @@ async function modesAndMenus() {
 }
 
 try {
-  const ids = ['farm', 'forest', 'snow'].flatMap((w) => Array.from({ length: 10 }, (_, i) => `${w}-${i + 1}`));
-  const jobs = [phone(), modesAndMenus(), ...[0, 6, 12, 18, 24].map((i) => everyLevel(ids.slice(i, i + 6)))];
+  const ids = ['farm', 'volcano', 'forest', 'snow'].flatMap((w) => Array.from({ length: 10 }, (_, i) => `${w}-${i + 1}`));
+  const began = Date.now(), timed = (name, job) => job.finally(() => process.env.TIMES && console.log(`${name}: ${Math.round((Date.now() - began) / 1000)} s`));
+  const jobs = [timed('phone', phone()), timed('menus', modesAndMenus()), ...[0, 1, 2, 3, 4, 5].map((lane) => timed(`levels ${lane + 1}`, everyLevel(ids.filter((_, i) => i % 6 === lane))))];
   for (const r of await Promise.allSettled(jobs)) if (r.status === 'rejected') problems.push(`${r.reason.message.split('\n')[0]} ${r.reason.stack.match(/e2e\.mjs:\d+/g)?.join(' < ')}`);
 } finally {
   await Promise.all(browsers.map((b) => b.close()));
   server.kill();
 }
-console.log(problems.length ? `FAILED\n- ${problems.join('\n- ')}` : 'Browser run passed: 30 levels by mouse, touch, rotation, modes, menus and saving.');
+console.log(problems.length ? `FAILED\n- ${problems.join('\n- ')}` : 'Browser run passed: 40 levels by mouse, touch, live drawing, rotation, modes, menus and saving.');
 process.exit(problems.length ? 1 : 0);

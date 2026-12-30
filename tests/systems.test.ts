@@ -31,7 +31,7 @@ it('scores less ink, less damage and less time more highly', () => {
 });
 it('offers only outfits that can be earned', () => {
   expect(SKINS.filter((s) => isUnlocked(s, freshSave())).map((s) => s.id)).toEqual(['classic']);
-  for (const s of SKINS) expect(s.need.count).toBeLessThanOrEqual({ stars: 90, medals: 60, daily: 366 }[s.need.kind]);
+  for (const s of SKINS) expect(s.need.count).toBeLessThanOrEqual({ stars: 120, medals: 80, daily: 366 }[s.need.kind]);
 });
 it('fits the playing field and its controls on any screen', () => {
   for (const [w, h] of [[320, 568], [390, 844], [568, 320], [844, 390], [768, 1024], [1024, 768], [1920, 1080], [2560, 1080], [600, 600]]) {

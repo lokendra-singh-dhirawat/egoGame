@@ -19,7 +19,7 @@ export function addBackdrop(scene: Phaser.Scene, view: View, theme: Theme): void
   }
 
   const speck = (name: string, size: number, colour: string) => bake(scene, `speck-${name}`, size, size, (c) => ellipse(c, size / 2, size / 2, size / 2 - 0.5, size / (name === 'leaf' ? 4 : 2) - 0.5, colour));
-  const drift = { snow: ['snow', 9, '#ffffff', 40], forest: ['leaf', 13, '#d9e87a', 7], farm: ['fluff', 6, '#fffdf0', 8], desert: ['dust', 5, '#fff0c8', 14], space: ['spark', 5, '#e9d9ff', 10] } as const;
+  const drift = { snow: ['snow', 9, '#ffffff', 40], forest: ['leaf', 13, '#d9e87a', 7], farm: ['fluff', 6, '#fffdf0', 8], desert: ['dust', 5, '#fff0c8', 14], space: ['spark', 5, '#e9d9ff', 10], volcano: ['ember', 6, '#ffb347', 16] } as const;
   const [name, size, colour, many] = drift[theme];
   const { key, res } = speck(name, size, colour);
   scene.add.particles(0, 0, key, {

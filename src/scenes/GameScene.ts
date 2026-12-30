@@ -7,12 +7,12 @@ import { drawHint, drawInk } from '../entities/InkView';
 import { inkPlan, LEVELS, WORLDS, type InkPlan } from '../levels';
 import { dailyLevel } from '../levels/daily';
 import type { Level } from '../levels/types';
-import { FIELD_H, FIELD_W, STEP_MS } from '../physics/constants';
-import { moverAt, swingAngle, swingAt } from '../physics/motion';
+import { BOMB_R, FIELD_H, FIELD_W, STEP_MS, TNT_REACH } from '../physics/constants';
+import { geyserPower, moverAt, swingAngle, swingAt } from '../physics/motion';
 import { EGG_CENTROID, Simulation, type LossReason } from '../physics/Simulation';
 import { bake, ellipse, picture } from '../render/bake';
 import { EGG_PIC, paintShellHalf } from '../render/egg';
-import { NEST_PIC, paintBranch, paintNestBack, paintNestFront, paintPlatform, paintRock, paintSack } from '../render/props';
+import { KEY_PIC, NEST_PIC, paintBranch, paintBricks, paintKey, paintNestBack, paintNestFront, paintPlatform, paintRock, paintSack, paintTnt, TNT_PIC } from '../render/props';
 import { paintBurr, paintScenery } from '../render/terrain';
 import { Drawing, drawSolution } from '../systems/Drawing';
 import { platform } from '../systems/platform';
@@ -21,19 +21,24 @@ import { scoreFor, starsFor } from '../systems/scoring';
 import { isUnlocked, skinById, SKINS } from '../systems/skins';
 import { Dialog, toast } from '../ui/dialog';
 import { InkMeter } from '../ui/InkMeter';
-import { Button, DARK, label, panel, star, title } from '../ui/widgets';
+import { Button, DARK, iconImage, label, panel, star, title } from '../ui/widgets';
 import { lerp, type Pt } from '../utils/geometry';
 import { BaseScene } from './BaseScene';
 
 export interface GameArgs { mode: Mode; levelId?: string; day?: string }
 
 const TRIES = 3;
+/** The world slows down while the pencil is on the page, so there is time to think. */
+const SLOW = 0.35;
 const LOSS: Record<LossReason, [string, string]> = {
   broken: ['Cracked it!', 'That landing was much too hard.'],
   cracked: ['Not perfect!', 'Perfect Save allows no cracks at all.'],
   spikes: ['Ouch!', 'Pointy things and eggs do not mix.'],
   thorns: ['Prickly!', 'Keep away from the brambles.'],
-  water: ['Splash!', 'Eggs are not good swimmers.'],
+  water: ['Adrift!', 'He floats, but there is no way out of that pond.'],
+  lava: ['Hard-boiled!', 'Lava is far too hot for an egg.'],
+  locked: ['Locked!', 'This nest needs its key first.'],
+  blast: ['Kaboom!', 'He was much too close to that TNT.'],
   lost: ['Bye-bye, egg!', 'He rolled right out of the picture.'],
   stuck: ['Stuck!', 'He needs a push in the right direction.'],
 };
@@ -54,9 +59,13 @@ export class GameScene extends BaseScene<GameArgs> {
   private attempts = 0;
   private triesLeft = TRIES;
   private failures = 0;
+  private linesBefore = 0;
+  /** How many of the player's lines the simulation already has. */
+  private inkInPlay = 0;
   private hintShown = false;
   private warnedLoose = false;
   private trail: Pt[] = [];
+  private wetSize = 0;
   private shownDamage = 0;
   private screamed = false;
   /** What to show once a run has ended; kept so that a resize can show it again. */
@@ -68,6 +77,12 @@ export class GameScene extends BaseScene<GameArgs> {
   private pen!: Phaser.GameObjects.Graphics;
   private water!: Phaser.GameObjects.Graphics;
   private breeze!: Phaser.GameObjects.Graphics;
+  private lavaBombs!: Phaser.GameObjects.Graphics;
+  private keys: Phaser.GameObjects.Image[] = [];
+  private tnt: Phaser.GameObjects.Image[] = [];
+  private bricks: { index: number; pic: Phaser.GameObjects.Image }[] = [];
+  private padlock: Phaser.GameObjects.Container | null = null;
+  private linesLeftText: Phaser.GameObjects.Text | null = null;
   private ropes!: Phaser.GameObjects.Graphics;
   private looseInk: Phaser.GameObjects.Graphics[] = [];
   private movers: Phaser.GameObjects.Image[] = [];
@@ -84,6 +99,11 @@ export class GameScene extends BaseScene<GameArgs> {
   private tip: Phaser.GameObjects.Container | null = null;
 
   constructor() { super('Game'); }
+
+  /** How many lines the level waits for before the egg sets off by itself. */
+  private get linesNeeded(): number {
+    return Math.max(1, this.level.solution.filter((_, i) => !this.level.solutionAt?.[i]).length);
+  }
 
   protected build(): void {
     const { mode, levelId, day } = this.args;
@@ -134,15 +154,35 @@ export class GameScene extends BaseScene<GameArgs> {
     const pins = level.seesaws.map((s) => prop(s.x, s.y, 'pin', 24, 24, (c) => { ellipse(c, 12, 12, 11, 11, '#6d3f26'); ellipse(c, 12, 11, 7, 7, '#ffd166'); }));
     const nestY = level.nest.y + 20 - NEST_PIC / 2;
     const back = prop(level.nest.x, nestY, 'nest-back', NEST_PIC, NEST_PIC, paintNestBack), front = prop(level.nest.x, nestY, 'nest-front', NEST_PIC, NEST_PIC, paintNestFront);
+    this.lavaBombs = g();
+    this.keys = level.keys.map((k) => prop(k.x, k.y, `key-${k.label ?? ''}`, KEY_PIC, KEY_PIC, (c) => paintKey(c, k.label)));
+    this.tnt = level.tnt.map((t) => prop(t.x, t.y, 'tnt', TNT_PIC, TNT_PIC, paintTnt));
+    this.bricks = level.solids.flatMap((s, index) => {
+      if (s.mat !== 'brick') return [];
+      const [a, , b] = s.outline, w = b.x - a.x, h = b.y - a.y;
+      return [{ index, pic: prop((a.x + b.x) / 2, (a.y + b.y) / 2, `bricks-${w}x${h}`, w + 8, h + 8, (c) => paintBricks(c, w, h)) }];
+    });
     this.egg = new EggView(this, level.egg.x, level.egg.y, skinById(save.skin), 1, EGG_CENTROID.y);
-    this.field = this.add.container(ox, oy, [back, this.water, this.breeze, this.ink, this.pen, this.ropes, ...this.movers, ...this.swings, ...this.planks, ...pins, this.egg.root, front, ...this.fallers]);
+    this.field = this.add.container(ox, oy, [back, this.breeze, this.ink, this.pen, this.ropes, ...this.bricks.map((b) => b.pic), ...this.tnt, ...this.keys, ...this.movers, ...this.swings, ...this.planks, ...pins, this.egg.root, this.water, front, this.lavaBombs, ...this.fallers]);
+    if (level.question) this.askQuestion(level.question);
+    this.padlock = null;
+    if (level.keys.length) {
+      this.padlock = this.add.container(level.nest.x, level.nest.y - 92, [iconImage(this, 0, 2, 'lock', 46, 0x5c3413), iconImage(this, 0, 0, 'lock', 36, 0xffd24a)]);
+      this.field.add(this.padlock);
+    }
     this.looseInk = []; this.debris = [];
     if (this.sim) this.splitInk();
 
     this.buildHud(ox, oy);
     this.redrawInk();
     this.syncMoving();
-    if (this.sim) { this.egg.idle = false; this.egg.crack(this.sim.damage); if (this.sim.status === 'lost' && this.sim.reason !== 'stuck') this.egg.setVisible(false); }
+    if (this.sim) { this.egg.idle = false; this.egg.crack(this.sim.damage); if (this.sim.status === 'lost' && !['stuck', 'water', 'locked'].includes(this.sim.reason!)) this.egg.setVisible(false); }
+  }
+
+  /** A wooden sign with the level's question. */
+  private askQuestion(q: { text: string; x: number; y: number }): void {
+    const text = label(this, 0, 0, q.text, 46, '#5c3413', { fontStyle: '800' }), w = Math.ceil((text.width + 70) / 20) * 20;
+    this.field.add(this.add.container(q.x, q.y, [panel(this, 0, 0, w, 92, ['#f6d79c', '#dba766'], '#8a5a34'), text]).setAngle(-2));
   }
 
   private buildHud(ox: number, oy: number): void {
@@ -168,21 +208,23 @@ export class GameScene extends BaseScene<GameArgs> {
     const name = world ? `${WORLDS.indexOf(world) + 1}-${world.levels.indexOf(level) + 1}` : 'Daily';
     this.meter = up ? new InkMeter(this, view.w / 2, oy - 52, 560, false, this.plan, this.budget) : new InkMeter(this, lx, view.h / 2 + 34, 400, true, this.plan, this.budget);
     if (up) title(this, view.w / 2, oy - 106, `${name}  ${level.name}`, 40); else title(this, lx, oy + 152, name, 40);
+    this.linesLeftText = title(this, this.playButton.root.x, this.playButton.root.y - (up ? 88 : 96), '', 26, '#ffe07a');
     this.triesText = this.args.mode === 'challenge' ? title(this, up ? view.w / 2 : lx, up ? oy - 12 : oy + 196, '', 26, '#ffe07a') : null;
 
     this.tip = null;
     if (this.phase === 'draw' && !this.drawing.strokes.length) {
       const text = label(this, 0, 0, up ? level.tip : `${level.name}: ${level.tip}`, 27, DARK, { wordWrap: { width: 700 } });
       // Kept clear of the egg when it starts in the middle of the top edge.
-      const low = level.egg.y < 150 && level.egg.x > 80 && level.egg.x < 820 && !up;
+      const low = level.egg.y < 150 && level.egg.x > 80 && level.egg.x < 820;
       this.tip = this.add.container(view.w / 2, low ? oy + FIELD_H - 24 - text.height / 2 : oy + 14 + text.height / 2, [panel(this, 0, 0, Math.ceil((text.width + 70) / 20) * 20, Math.ceil(text.height / 10) * 10 + 26), text]);
     }
     this.refreshHud();
   }
 
   private refreshHud(): void {
-    const drawing = this.phase === 'draw', any = this.drawing.strokes.length > 0;
-    this.tools.pencil.setTone(this.tool === 'pencil' ? 'violet' : 'grey').setEnabled(drawing);
+    const drawing = this.phase === 'draw', any = this.drawing.strokes.length > 0, more = this.linesNeeded - this.drawing.strokes.length;
+    this.linesLeftText?.setText(drawing && any && more > 0 ? `${more} more ${more === 1 ? 'line' : 'lines'}` : '');
+    this.tools.pencil.setTone(this.tool === 'pencil' ? 'violet' : 'grey').setEnabled(this.phase !== 'over');
     this.tools.eraser.setTone(this.tool === 'eraser' ? 'violet' : 'grey').setEnabled(drawing);
     this.tools.undo.setEnabled(drawing && this.drawing.canUndo);
     this.tools.reset.setEnabled(drawing && any);
@@ -193,15 +235,20 @@ export class GameScene extends BaseScene<GameArgs> {
 
   private redrawInk(): void {
     this.ink.clear();
-    if (this.hintShown && this.phase === 'draw') for (const s of drawSolution(this.level).strokes) drawHint(this.ink, s);
+    // Lines meant for later stay on show while the egg is moving.
+    if (this.hintShown) this.level.solution.forEach((s, i) => { if (this.phase === 'draw' || this.level.solutionAt?.[i]) for (const line of drawSolution(this.level, [s]).strokes) drawHint(this.ink, line); });
     if (this.phase === 'draw') this.trail.forEach((p, i) => { if (i % 5 === 0) this.ink.fillStyle(0xffffff, 0.45).fillCircle(p.x, p.y, 3); });
     const held = this.drawing.anchored();
     this.drawing.strokes.forEach((s, i) => { if (held[i] || !this.sim) drawInk(this.ink, s, held[i]); });
   }
 
   private splitInk(): void {
-    this.looseInk.forEach((g) => g.destroy());
-    this.looseInk = this.sim!.loose.map((l) => { const g = this.add.graphics(); drawInk(g, this.drawing.strokes[l.index], false, l.origin); this.field.addAt(g, 4); return g; });
+    for (const l of this.sim!.loose.slice(this.looseInk.length)) {
+      const g = this.add.graphics();
+      drawInk(g, this.drawing.strokes[l.index], false, l.origin);
+      this.field.addAt(g, 3);
+      this.looseInk.push(g);
+    }
   }
 
   // ---------------------------------------------------------------- input
@@ -209,11 +256,13 @@ export class GameScene extends BaseScene<GameArgs> {
   private bindInput(): void {
     const at = (p: Phaser.Input.Pointer): Pt => ({ x: p.x / this.view.zoom - this.field.x, y: p.y / this.view.zoom - this.field.y });
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: unknown[]) => {
-      if (over.length || this.phase !== 'draw' || this.dialog || this.pointer !== null) return;
+      if (over.length || this.phase === 'over' || this.dialog || this.pointer !== null) return;
       audio.unlock();
       this.pointer = p.id;
       if (this.tool === 'eraser') { this.rub(at(p)); return; }
       this.hideTip();
+      if (this.sim) this.drawing.followEgg(this.sim.egg.position);
+      this.linesBefore = this.drawing.strokes.length;
       this.drawing.begin(at(p));
       this.sketch();
     });
@@ -221,15 +270,21 @@ export class GameScene extends BaseScene<GameArgs> {
       if (p.id !== this.pointer) return;
       if (this.tool === 'eraser') { this.rub(at(p)); return; }
       const count = this.drawing.strokes.length, hadInk = this.drawing.remaining > 1;
+      if (this.sim) this.drawing.followEgg(this.sim.egg.position);
       if (this.drawing.move(at(p)) > 0) audio.play('draw');
-      if (this.drawing.strokes.length !== count) this.changed();
+      if (this.drawing.strokes.length !== count) this.inkDried();
       if (hadInk && this.drawing.remaining <= 1) toast(this, this.view, 'Out of ink! Undo or erase to get some back.');
       this.sketch();
     });
     const lift = (p: Phaser.Input.Pointer) => {
       if (p.id !== this.pointer) return;
       this.pointer = null;
-      if (this.tool === 'pencil') { this.drawing.end(); this.changed(); this.warnLoose(); }
+      if (this.tool !== 'pencil') return;
+      this.drawing.end();
+      this.inkDried();
+      this.warnLoose();
+      const drew = this.drawing.strokes.length > this.linesBefore;
+      if (this.phase === 'draw' && drew && this.drawing.strokes.length >= this.linesNeeded) this.togglePlay();
     };
     this.input.on('pointerup', lift);
     this.input.on('pointerupoutside', lift);
@@ -242,10 +297,16 @@ export class GameScene extends BaseScene<GameArgs> {
     for (const [k, run] of Object.entries(keys)) this.input.keyboard?.on(`keydown-${k}`, () => { if (this.pointer === null && (!this.dialog || this.paused && k === 'ESC')) run(); });
   }
 
+  /** A line is finished: show it and, if the egg is on its way, make it solid. */
+  private inkDried(): void {
+    if (this.sim && this.phase === 'run') { this.sim.addInk(this.drawing.strokes.slice(this.inkInPlay)); this.inkInPlay = this.drawing.strokes.length; this.splitInk(); }
+    this.changed();
+  }
+
   private sketch(): void {
     this.pen.clear();
     const cur = this.drawing.current;
-    if (cur) { drawInk(this.pen, cur, true); this.egg.lookAt(cur[cur.length - 1].x - this.level.egg.x, cur[cur.length - 1].y - this.level.egg.y); }
+    if (cur) { drawInk(this.pen, cur, true); const e = this.egg.root, tip = cur[cur.length - 1]; this.egg.lookAt(tip.x - e.x, tip.y - e.y); }
     this.meter.set(this.drawing.remaining / this.budget);
   }
 
@@ -274,11 +335,13 @@ export class GameScene extends BaseScene<GameArgs> {
     if (this.phase === 'run') { this.backToDrawing(); return; }
     this.drawing.end();
     this.pointer = null;
+    this.tool = 'pencil';
     this.hideTip();
     this.attempts++;
     this.triesLeft--;
     save.stats.launches++;
     this.sim = new Simulation(this.level, this.drawing.strokes, this.args.mode === 'perfect');
+    this.inkInPlay = this.drawing.strokes.length;
     this.phase = 'run';
     this.lag = 0; this.shownDamage = 0; this.screamed = false;
     this.trail = [];
@@ -294,6 +357,10 @@ export class GameScene extends BaseScene<GameArgs> {
     this.sim = null;
     this.phase = 'draw';
     this.ending = null;
+    this.pointer = null;
+    this.drawing.cancel();
+    this.drawing.followEgg(this.level.egg);
+    for (const p of [...this.keys, ...this.tnt, ...this.bricks.map((b) => b.pic)]) p.setVisible(true).setTint(0xffffff);
     this.dialog?.close(); this.dialog = null;
     for (const o of [...this.looseInk, ...this.debris]) o.destroy();
     this.looseInk = []; this.debris = [];
@@ -301,7 +368,7 @@ export class GameScene extends BaseScene<GameArgs> {
     this.level.seesaws.forEach((s, i) => this.planks[i].setRotation(s.angle));
     this.egg.root.destroy();
     this.egg = new EggView(this, this.level.egg.x, this.level.egg.y, skinById(save.skin), 1, EGG_CENTROID.y);
-    this.field.addAt(this.egg.root, this.field.length - 1 - this.fallers.length);
+    this.field.addAt(this.egg.root, this.field.getIndex(this.water));
     this.hintButton.root.setVisible(this.failures >= 2);
     this.syncMoving();
     this.changed();
@@ -314,11 +381,14 @@ export class GameScene extends BaseScene<GameArgs> {
     this.paintAir(time / 1000);
     if (this.paused) return;
     if (this.phase !== 'over') this.seconds += dt;
-    if (this.phase === 'run' && this.sim) this.advance(this.sim, dt);
+    if (this.phase === 'run' && this.sim) this.advance(this.sim, this.drawing.current ? dt * SLOW : dt);
     this.egg.update(dt);
   }
 
   private advance(sim: Simulation, dt: number): void {
+    // The line being drawn holds the egg up as it grows.
+    const cur = this.drawing.current, size = cur?.length ?? 0;
+    if (size !== this.wetSize) { this.wetSize = size; sim.setWet(cur); }
     this.lag += dt * 1000;
     while (this.lag >= STEP_MS && sim.status === 'running') {
       sim.step();
@@ -336,6 +406,7 @@ export class GameScene extends BaseScene<GameArgs> {
   }
 
   private react(sim: Simulation): void {
+    this.showHappenings(sim);
     const { egg } = this, v = sim.egg.velocity, p = sim.egg.position, n = this.level.nest;
     for (const hit of sim.impacts.splice(0)) {
       const power = Math.min(1, hit.speed / 700);
@@ -355,6 +426,32 @@ export class GameScene extends BaseScene<GameArgs> {
     if (v.y * 60 > 430 && !this.screamed && !near) { this.screamed = true; audio.play('eek'); }
   }
 
+  private showHappenings(sim: Simulation): void {
+    for (const h of sim.happenings.splice(0)) {
+      if (h.kind === 'key') {
+        const pic = this.keys[this.level.keys.indexOf(h.key)];
+        pic.setVisible(false);
+        this.puff(pic.x, pic.y, 16, h.key.wrong ? 0xff6f6f : 0xffe07a, 260);
+        audio.play(h.key.wrong ? 'wrong' : 'key');
+        if (h.key.label) toast(this, this.view, h.key.wrong ? 'Wrong answer!' : 'Correct!');
+      } else if (h.kind === 'boom') this.boom(h.x, h.y);
+      else if (h.kind === 'splash') { audio.play('splash'); this.puff(h.x, h.y - 8, 16, 0xbfeaff, 260); }
+      else if (h.kind === 'erupt') { audio.play('erupt'); this.puff(h.x, h.y - 10, 7, 0xff9a4d, 170); }
+      else this.puff(h.x, h.y, 5, 0xff8a3c, 110);
+    }
+  }
+
+  private boom(x: number, y: number): void {
+    audio.play('boom');
+    this.cameras.main.shake(320, 0.012);
+    const { key, res } = bake(this, 'blast', 200, 200, (c) => { const r = c.createRadialGradient(100, 100, 5, 100, 100, 98); r.addColorStop(0, '#ffffff'); r.addColorStop(0.35, '#ffe27a'); r.addColorStop(0.7, 'rgba(255,130,60,.85)'); r.addColorStop(1, 'rgba(255,90,60,0)'); c.fillStyle = r; c.fillRect(0, 0, 200, 200); }, 2);
+    const flash = this.add.image(x, y, key).setScale(0.3 / res);
+    this.field.add(flash);
+    this.tweens.add({ targets: flash, scale: (TNT_REACH / 90) / res, alpha: { from: 1, to: 0 }, duration: 420, ease: 'Quad.out', onComplete: () => flash.destroy() });
+    this.puff(x, y, 26, 0xffb04d, 420);
+    this.puff(x, y, 16, 0x6d5560, 240);
+  }
+
   private syncMoving(): void {
     const t = this.sim?.time ?? 0, { level } = this;
     level.movers.forEach((m, i) => { const p = moverAt(m, t); this.movers[i].setPosition(p.x, p.y); });
@@ -365,7 +462,21 @@ export class GameScene extends BaseScene<GameArgs> {
       this.swings[i].setPosition(p.x, p.y).setRotation(-swingAngle(s, t));
     });
     level.seesaws.forEach((s) => this.ropes.lineStyle(14, 0x6d3f26).lineBetween(s.x, s.y, s.x, s.y + 900).lineStyle(7, 0xb57a4b).lineBetween(s.x, s.y, s.x, s.y + 900));
+    this.lavaBombs.clear();
+    this.padlock?.setVisible(this.sim?.locked ?? true);
     if (!this.sim) return;
+    this.sim.keys.forEach((k, i) => { if (k.taken) this.keys[i].setVisible(false); });
+    this.sim.tnt.forEach((b, i) => {
+      const lit = b.litAt !== null, blink = lit && Math.floor((t - b.litAt!) * 12) % 2 === 0;
+      this.tnt[i].setVisible(!b.gone).setTint(blink ? 0xffe08a : 0xffffff);
+      if (lit && !b.gone) this.lavaBombs.fillStyle(0xffe07a, 1).fillCircle(b.def.x + 14, b.def.y - 30, 5 + Math.random() * 4).fillStyle(0xffffff, 1).fillCircle(b.def.x + 14, b.def.y - 30, 3);
+    });
+    for (const b of this.bricks) if (this.sim.blown.has(b.index) && b.pic.visible) { b.pic.setVisible(false); this.puff(b.pic.x, b.pic.y, 24, 0xe08763, 330); }
+    for (const b of this.sim.bombs) {
+      const { x, y } = b.position, v = b.velocity;
+      for (let k = 4; k > 0; k--) this.lavaBombs.fillStyle(0xff7a2e, 0.42 - k * 0.08).fillCircle(x - v.x * k * 1.6, y - v.y * k * 1.6, BOMB_R - k * 1.6);
+      this.lavaBombs.fillStyle(0xc93a22).fillCircle(x, y, BOMB_R).fillStyle(0xff9a3c).fillCircle(x, y, BOMB_R - 3).fillStyle(0xffe9a0).fillCircle(x - 3, y - 3, 4);
+    }
     this.sim.fallers.forEach((f, i) => {
       // It trembles just before it drops, as a fair warning.
       const shake = !f.dropped && f.def.at - t < 0.6 ? Math.sin(t * 70) * 3 : 0;
@@ -378,15 +489,11 @@ export class GameScene extends BaseScene<GameArgs> {
   /** Water surfaces and wind, which move even while the player is thinking. */
   private paintAir(t: number): void {
     this.water.clear(); this.breeze.clear();
-    for (const h of this.level.hazards) {
-      if (h.kind !== 'water') continue;
-      const xs = h.poly.map((p) => p.x), x1 = Math.min(...xs), x2 = Math.max(...xs), y = Math.min(...h.poly.map((p) => p.y));
-      for (const [colour, alpha, lift, speed] of [[0x8fe0f5, 0.75, -4, 1.6], [0x3aa5de, 0.8, 5, 2.3]]) {
-        this.water.fillStyle(colour, alpha).beginPath().moveTo(x1, y + 700);
-        for (let x = x1; x <= x2; x += 10) this.water.lineTo(x, y + lift + Math.sin(x / 24 + t * speed) * 4);
-        this.water.lineTo(x2, y + 700).closePath().fillPath();
-      }
-    }
+    for (const h of this.level.hazards) if (h.kind === 'water') this.paintPool(t, h.poly[0].x, h.poly[1].x, h.poly[0].y, h.poly[0].y + 700, 0, false);
+    this.level.basins.forEach((b, i) => this.paintPool(t, Math.max(b.x1, -900), Math.min(b.x2, 1800), this.sim?.basins[i].y ?? b.y, Math.min(b.bottom, b.y + 900), b.flow, b.liquid === 'lava', this.sim ? this.sim.basins[i].y > (b.rise?.to ?? b.y) && (b.rise?.key === undefined || this.sim.keys[b.rise.key].taken) : false));
+    this.paintGeysers(t);
+    this.paintCraters(t);
+    if (this.phase === 'draw') this.keys.forEach((k, i) => k.setY(this.level.keys[i].y + Math.sin(t * 2.4 + i) * 4));
     this.level.winds.forEach((w) => {
       const across = Math.abs(w.ax) > Math.abs(w.ay), long = across ? w.w : w.h, wide = across ? w.h : w.w, sign = Math.sign(across ? w.ax : w.ay);
       this.breeze.fillStyle(0xffffff, 0.07).fillRoundedRect(w.x, w.y, w.w, w.h, 30);
@@ -402,6 +509,55 @@ export class GameScene extends BaseScene<GameArgs> {
         this.breeze.strokePath();
       }
     });
+  }
+
+  private paintPool(t: number, x1: number, x2: number, y: number, bottom: number, flow: number, hot: boolean, filling = false): void {
+    const g = this.water, coats = hot ? [[0xffd15c, 1, -3, 1.1], [0xff7a2e, 1, 4, 1.5], [0xe04a26, 0.9, 20, 0.8]] : [[0xb9f0ff, 0.6, -3, 1.6], [0x3aa5de, 0.62, 3, 2.3]];
+    const drift = Math.sign(flow) * 3;
+    for (const [colour, alpha, lift, speed] of coats) {
+      const top = (x: number) => Math.min(bottom, y + lift + Math.sin(x / 24 + t * (drift ? -drift * 1.4 : speed)) * (filling ? 5 : 3));
+      g.fillStyle(colour, alpha).beginPath().moveTo(x1, bottom).lineTo(x1, top(x1));
+      for (let x = x1 + 10; x < x2; x += 10) g.lineTo(x, top(x));
+      g.lineTo(x2, top(x2)).lineTo(x2, bottom).closePath().fillPath();
+    }
+    const span = x2 - x1, deep = bottom - y, n = Math.min(26, Math.ceil(span / 34));
+    for (let i = 0; i < n; i++) {
+      const lane = (i * 0.618) % 1;
+      if (flow && !hot) {
+        // Streaks run with the current.
+        const len = 34, x = x1 + 6 + ((((i / n) * span + t * flow * 0.8) % span) + span) % span, end = Math.min(x + len, x2 - 4);
+        g.lineStyle(3, 0xffffff, 0.45).lineBetween(x, y + 10 + lane * Math.min(deep - 16, 60), end, y + 10 + lane * Math.min(deep - 16, 60));
+      } else {
+        const k = (t * (filling ? 0.9 : 0.25) + lane * 3) % 1, by = Math.min(bottom, y + Math.min(deep, 240)) - k * (Math.min(deep, 240) - 8);
+        if (by > y + 8) g.fillStyle(hot ? 0xffd98a : 0xffffff, (hot ? 0.75 : 0.4) * (1 - k * 0.5)).fillCircle(x1 + 10 + ((i + 0.5) / n) * (span - 20), by, 2.5 + lane * (hot ? 5 : 3));
+      }
+    }
+  }
+
+  /** A glowing crater marks where lava bombs come from. */
+  private paintCraters(t: number): void {
+    for (const v of this.level.volcanoes) {
+      const g = this.water, glow = 0.5 + Math.sin(t * 5) * 0.15;
+      g.fillStyle(0xff7a2e, glow * 0.4).fillEllipse(v.x, v.y - 14, 84, 60);
+      g.fillStyle(0x4a2f3f).fillPoints([{ x: v.x - 38, y: v.y + 4 }, { x: v.x - 22, y: v.y - 20 }, { x: v.x + 22, y: v.y - 20 }, { x: v.x + 38, y: v.y + 4 }], true);
+      g.fillStyle(0xff7a2e).fillEllipse(v.x, v.y - 20, 44, 13).fillStyle(0xffe07a).fillEllipse(v.x, v.y - 19, 28, 7);
+      for (let i = 0; i < 4; i++) { const k = (t * 0.5 + i / 4) % 1; g.fillStyle(0xc9b3c0, 0.35 * (1 - k)).fillCircle(v.x + Math.sin(i * 2 + t) * 8, v.y - 26 - k * 60, 6 + k * 12); }
+    }
+  }
+
+  private paintGeysers(t: number): void {
+    for (const j of this.level.geysers) {
+      const g = this.water, power = this.sim ? geyserPower(j, this.sim.time) : 0, h = j.h * power, half = j.w / 2;
+      for (let i = 0; i < 6; i++) { const k = (t * 1.3 + i / 6) % 1; g.fillStyle(0xffffff, 0.7 * (1 - k)).fillCircle(j.x - half * 0.7 + (i * half * 1.4) / 5, j.y - k * 34, 4 + (i % 3) * 2); }
+      if (h < 10) continue;
+      for (const [w, colour, alpha] of [[1, 0x6fd0f0, 0.32], [0.72, 0xa8e8fb, 0.3], [0.36, 0xffffff, 0.22]]) {
+        g.fillStyle(colour, alpha).beginPath().moveTo(j.x - half * w * 0.7, j.y);
+        for (let k = 0; k <= 12; k++) g.lineTo(j.x - half * w * (0.7 + k * 0.02) + Math.sin(k * 1.1 - t * 14) * 4, j.y - (h * k) / 12);
+        for (let k = 12; k >= 0; k--) g.lineTo(j.x + half * w * (0.7 + k * 0.02) + Math.sin(k * 1.3 - t * 14) * 4, j.y - (h * k) / 12);
+        g.closePath().fillPath();
+      }
+      for (let i = 0; i < 9; i++) { const a = (i / 8 - 0.5) * 2, k = (t * 1.8 + i * 0.27) % 1; g.fillStyle(0xe4f9ff, 0.85 * (1 - k)).fillCircle(j.x + a * (half + k * 34), j.y - h - 12 + k * k * 74 - (1 - Math.abs(a)) * 12, 9 - k * 4); }
+    }
   }
 
   private puff(x: number, y: number, count: number, tint: number, speed = 120): void {
@@ -425,8 +581,12 @@ export class GameScene extends BaseScene<GameArgs> {
 
   // ---------------------------------------------------------------- endings
 
+  /** A line still being drawn when the run ends does not count. */
+  private dropPen(): void { this.pointer = null; this.wetSize = 0; this.drawing.cancel(); this.pen.clear(); }
+
   private onWin(sim: Simulation): void {
     this.phase = 'over';
+    this.dropPen();
     const ink = this.drawing.used, { mode } = this.args;
     const now: Result = { stars: starsFor(ink, this.plan), score: scoreFor(ink, this.plan, sim.damage, this.seconds), ink: Math.round(ink), time: Math.round(this.seconds), attempts: this.attempts };
     const book = mode === 'daily' ? save.daily : save.results[mode], key = mode === 'daily' ? this.args.day! : this.level.id;
@@ -449,12 +609,13 @@ export class GameScene extends BaseScene<GameArgs> {
 
   private onLoss(sim: Simulation): void {
     this.phase = 'over';
+    this.dropPen();
     this.failures++;
     const why = sim.reason!, p = { ...this.egg.root } as unknown as Pt;
     if (why === 'broken') save.stats.breaks++;
     persist();
-    if (why === 'water') { audio.play('splash'); this.puff(p.x, p.y, 22, 0xbfeaff, 330); this.egg.setVisible(false); }
-    else if (why === 'broken' || why === 'spikes' || why === 'thorns') { audio.play('break'); this.shatter(p); }
+    if (why === 'lava') { audio.play('sizzle'); this.puff(p.x, p.y, 20, 0x5a4650, 170); this.puff(p.x, p.y, 14, 0xffa04d, 260); this.egg.setVisible(false); }
+    else if (why === 'broken' || why === 'blast' || why === 'spikes' || why === 'thorns') { audio.play('break'); this.shatter(p); }
     else { this.egg.feel('sad'); audio.play(why === 'cracked' ? 'crack' : 'lose'); }
     this.refreshHud();
     this.time.delayedCall(850, () => { this.ending = () => this.openLoss(why); if (!this.dialog) this.ending(); });
@@ -537,7 +698,7 @@ export class GameScene extends BaseScene<GameArgs> {
   private openPause(): void {
     if (this.dialog) return;
     this.paused = true;
-    if (this.pointer !== null) { this.pointer = null; this.drawing.end(); this.changed(); }
+    if (this.pointer !== null) { this.pointer = null; this.drawing.end(); this.inkDried(); }
     const d = this.dialog = new Dialog(this, this.view, 540, 480, 'Paused');
     d.add(label(this, 0, -158, this.level.name, 32, DARK));
     d.add(new Button(this, 0, -74, { icon: 'play', text: 'Resume', tone: 'green', w: 400, h: 108 }, () => this.closePause()).root);

@@ -1,7 +1,7 @@
 import type { Theme } from '../levels/types';
 import { save } from '../systems/save';
 
-export type Sound = 'tap' | 'draw' | 'erase' | 'launch' | 'thud' | 'boing' | 'crack' | 'break' | 'splash' | 'chirp' | 'eek' | 'nest' | 'win' | 'lose' | 'star' | 'unlock';
+export type Sound = 'tap' | 'draw' | 'erase' | 'launch' | 'thud' | 'boing' | 'crack' | 'break' | 'splash' | 'chirp' | 'eek' | 'nest' | 'win' | 'lose' | 'star' | 'unlock' | 'key' | 'wrong' | 'boom' | 'erupt' | 'sizzle';
 type Track = 'menu' | Theme;
 
 const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
@@ -16,6 +16,7 @@ const TRACKS: Record<Track, { root: number; bpm: number; wave: OscillatorType; t
   forest: { root: 57, bpm: 88, wave: 'sine', tune: '0 . 3 7 . 10 7 . 8 . 7 3 . 5 3 . 0 . 3 7 . 12 10 . 8 7 5 3 2 . . .', chords: [[0, 3, 7], [8, 12, 15], [3, 7, 10], [7, 10, 14]] },
   snow: { root: 65, bpm: 96, wave: 'sine', tune: '7 11 14 . 11 . 7 . 9 12 16 . 12 . 9 . 4 7 11 . 7 . 4 . 5 9 12 11 7 . . .', chords: [[0, 4, 7], [9, 12, 16], [4, 7, 11], [5, 9, 12]] },
   desert: { root: 62, bpm: 100, wave: 'triangle', tune: '0 1 4 . 5 4 1 . 0 . 7 8 7 . 5 4 5 . 8 7 5 4 1 . 4 1 0 . 0 . . .', chords: [[0, 4, 7], [1, 5, 8], [0, 4, 7], [10, 13, 17]] },
+  volcano: { root: 55, bpm: 116, wave: 'triangle', tune: '0 . 3 0 5 . 3 . 7 . 5 3 5 . 0 . 10 . 7 5 7 . 3 . 5 3 0 -2 0 . . .', chords: [[0, 3, 7], [5, 8, 12], [10, 14, 17], [0, 3, 7]] },
   space: { root: 59, bpm: 80, wave: 'sine', tune: '0 . . 7 . . 14 . 12 . . 9 . . 7 . 5 . . 12 . . 16 . 14 . 11 . 7 . . .', chords: [[0, 7, 14], [9, 16, 19], [5, 12, 16], [7, 14, 17]] },
 };
 
@@ -83,6 +84,11 @@ class AudioEngine {
       case 'win': [0, 4, 7, 12, 16, 19].forEach((s, i) => o(t + i * 0.09, hz(67 + s), hz(67 + s), 0.32, 0.25, 'triangle')); break;
       case 'lose': [7, 4, 0].forEach((s, i) => o(t + i * 0.17, hz(57 + s), hz(56 + s), 0.28, 0.25, 'triangle')); break;
       case 'star': o(t, 880 + 260 * power, 1320 + 260 * power, 0.2, 0.25, 'triangle'); break;
+      case 'key': [0, 5, 9, 12].forEach((s, i) => o(t + i * 0.06, hz(76 + s), hz(76 + s), 0.2, 0.2, 'triangle')); break;
+      case 'wrong': o(t, 220, 150, 0.22, 0.25, 'square'); o(t + 0.2, 165, 105, 0.3, 0.25, 'square'); break;
+      case 'boom': o(t, 130, 32, 0.6, 0.8, 'sine'); n(t, 0.5, 0.8, 600, 'lowpass'); n(t, 0.12, 0.5, 2500, 'highpass'); break;
+      case 'erupt': o(t, 90, 190, 0.2, 0.25, 'sine'); n(t, 0.22, 0.16, 500, 'lowpass'); break;
+      case 'sizzle': n(t, 0.7, 0.4, 4200, 'bandpass'); o(t, 500, 120, 0.4, 0.2, 'sine'); break;
       case 'unlock': [0, 7, 12, 19].forEach((s, i) => o(t + i * 0.07, hz(72 + s), hz(72 + s), 0.3, 0.18, 'sine')); break;
     }
   }

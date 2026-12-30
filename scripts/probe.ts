@@ -1,8 +1,8 @@
 /** Level authoring aid. `tsx scripts/probe.ts [ids]` reports; add --fix to search for a sturdier solution. */
 import { LEVELS } from '../src/levels';
 import type { Level } from '../src/levels/types';
-import { Simulation } from '../src/physics/Simulation';
-import { drawSolution } from '../src/systems/Drawing';
+import type { Simulation } from '../src/physics/Simulation';
+import { playThrough } from '../src/systems/Drawing';
 import { dist, pathLength, type Pt } from '../src/utils/geometry';
 import { seededRandom } from '../src/utils/random';
 
@@ -12,15 +12,13 @@ const ids = args.filter((a) => !a.startsWith('--'));
 const seconds = Number(args.find((a) => a.startsWith('--seconds='))?.split('=')[1] ?? 35);
 
 function run(level: Level, ctrl: Pt[][], log = false) {
-  const strokes = drawSolution(level, ctrl).strokes;
-  const sim = new Simulation(level, strokes);
   let near = Infinity, n = 0;
   const path: string[] = [];
-  while (sim.status === 'running') {
-    sim.step();
+  const { sim, drawing } = playThrough(level, ctrl, Infinity, (sim) => {
     near = Math.min(near, dist(sim.egg.position, { x: level.nest.x, y: level.nest.y - 34 }));
     if (log && n++ % 24 === 0) path.push(`${sim.time.toFixed(1)}:${sim.egg.position.x.toFixed(0)},${sim.egg.position.y.toFixed(0)}${sim.fallers.map((f) => `[${f.body.position.x.toFixed(0)},${f.body.position.y.toFixed(0)}]`).join('')}`);
-  }
+  });
+  const { strokes } = drawing;
   if (log) {
     console.log('   ', path.join(' '));
     console.log('    hits', sim.impacts.filter((i) => i.harm > 250).map((i) => `${i.surface}@${i.x.toFixed(0)},${i.y.toFixed(0)}:${i.harm.toFixed(0)}`).join(' '));

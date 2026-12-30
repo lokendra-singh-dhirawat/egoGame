@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ground, makeLevel, thorns, water, type LevelSpec } from '../src/levels/build';
+import { block, ground, makeLevel, thorns, water, type LevelSpec } from '../src/levels/build';
 import { outcome } from '../src/levels/daily';
 import { Simulation } from '../src/physics/Simulation';
 import { Drawing } from '../src/systems/Drawing';
@@ -88,5 +88,72 @@ describe('ink', () => {
     expect(d.remaining).toBe(1000);
     d.undo(); d.undo();
     expect(d.strokes).toHaveLength(1);
+  });
+});
+
+describe('water, lava and fire', () => {
+  const floor = ground([[300, 700], [600, 700]], 'rock');
+  const tank = { x1: 300, x2: 600, y: 600, bottom: 700, liquid: 'water' as const, flow: 0, rise: { to: 400, speed: 100, key: 0 } };
+  const play = (spec: Partial<LevelSpec>, seconds: number, ink: { x: number; y: number }[][] = []) => {
+    const sim = new Simulation(level(spec), ink);
+    let top = Infinity;
+    while (sim.status === 'running' && sim.time < seconds) { sim.step(); top = Math.min(top, sim.egg.position.y); }
+    return { sim, top };
+  };
+
+  it('a key raises the water, which carries the egg up', () => {
+    const { sim } = play({ egg: [450, 450], solids: [floor], basins: [tank], keys: [{ x: 450, y: 540 }] }, 5);
+    expect(sim.keys[0].taken).toBe(true);
+    expect(sim.basins[0].y).toBe(400);
+    expect(Math.abs(sim.egg.position.y - 400)).toBeLessThan(40);
+    const dry = play({ egg: [450, 450], solids: [floor], basins: [tank], keys: [{ x: 800, y: 100 }] }, 3).sim;
+    expect(dry.basins[0].y).toBe(600);
+  });
+  it('a current carries the egg along', () => {
+    expect(play({ egg: [350, 570], solids: [floor], basins: [{ ...tank, flow: 130, rise: undefined }] }, 1.5).sim.egg.position.x).toBeGreaterThan(450);
+  });
+  it('a nest stays locked until the right key is found', () => {
+    const nest = { egg: [450, 600] as [number, number], nest: [450, 700] as [number, number], solids: [floor] };
+    expect(play({ ...nest, keys: [{ x: 800, y: 100 }] }, 9).sim.reason).toBe('locked');
+    expect(play({ ...nest, keys: [{ x: 450, y: 640, wrong: true }, { x: 800, y: 100 }] }, 9).sim.reason).toBe('locked');
+    expect(play({ ...nest, keys: [{ x: 450, y: 640 }, { x: 800, y: 100, wrong: true }] }, 9).sim.status).toBe('won');
+  });
+  it('lava ends the trip at once', () => {
+    expect(play({ basins: [{ ...tank, liquid: 'lava', rise: undefined }] }, 5).sim.reason).toBe('lava');
+  });
+  it('a geyser lifts the egg', () => {
+    expect(play({ egg: [450, 660], solids: [floor], geysers: [{ x: 450, y: 700, w: 110, h: 400, on: 4, off: 2, delay: 0.2 }] }, 3).top).toBeLessThan(400);
+  });
+  it('TNT throws the egg, unless a line that holds stands between them', () => {
+    const near = { egg: [450, 665] as [number, number], solids: [floor], tnt: [{ x: 350, y: 678, at: 0.1 }] };
+    expect(play(near, 2).top).toBeLessThan(625);
+    expect(play(near, 2, [line(400, 696, 400, 560)]).top).toBeGreaterThan(640);
+    expect(play({ ...near, egg: [396, 665] }, 2).sim.reason).toBe('blast');
+  });
+  it('TNT brings down bricks but not wood', () => {
+    const { sim } = play({ egg: [580, 665], solids: [floor, block(400, 640, 30, 120, 'brick'), block(300, 640, 30, 120, 'wood')], tnt: [{ x: 350, y: 678, at: 0.1 }] }, 1.5);
+    expect([...sim.blown]).toEqual([1]);
+  });
+  it('lava bombs burn the egg, unless it has a roof', () => {
+    const under = { egg: [450, 665] as [number, number], solids: [floor, post], volcanoes: [{ x: 450, y: 300, first: 0.1, every: 0.5, shots: [[0, 0]] as [number, number][] }] };
+    expect(play(under, 3).sim.reason).toBe('lava');
+    expect(play(under, 2, [line(55, 500, 600, 500)]).sim.status).toBe('running');
+  });
+});
+
+describe('drawing while the egg is moving', () => {
+  const fall = (each: (s: Simulation) => void) => {
+    const sim = new Simulation(level({ egg: [450, 100], solids: [post] }), []);
+    let low = 0;
+    while (sim.status === 'running' && sim.time < 1.5) { sim.step(); if (Math.round(sim.time * 120) === 24) each(sim); low = Math.max(low, sim.egg.position.y); }
+    return low;
+  };
+  it('a finished line catches him', () => {
+    expect(fall(() => {})).toBeGreaterThan(700);
+    expect(fall((s) => s.addInk([line(55, 400, 700, 400)]))).toBeLessThan(406);
+  });
+  it('so does one still under the finger, if it is glued to something', () => {
+    expect(fall((s) => s.setWet(line(55, 400, 700, 400)))).toBeLessThan(406);
+    expect(fall((s) => s.setWet(line(300, 400, 700, 400)))).toBeGreaterThan(700);
   });
 });
