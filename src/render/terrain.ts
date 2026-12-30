@@ -1,6 +1,6 @@
 import type { Hazard, Level, Solid, Theme } from '../levels/types';
 import type { MaterialName } from '../physics/constants';
-import { dist, lerp, type Pt } from '../utils/geometry';
+import { dist, lerp, pointInPoly, type Pt } from '../utils/geometry';
 import { seededRandom } from '../utils/random';
 import { ellipse, gradient, type Ctx } from './bake';
 
@@ -182,6 +182,9 @@ export function paintBurr(c: Ctx, x: number, y: number, r: number): void {
 /** Everything in the level that never moves, in field coordinates. */
 export function paintScenery(c: Ctx, level: Level): void {
   for (const h of level.hazards) paintHazard(c, h);
+  // A nest sunk into the ground gets a shaded hollow behind it instead of a view of the sky.
+  const { x, y } = level.nest, inGround = (px: number) => level.solids.some((s) => s.kind === 'ground' && s.parts.some((p) => pointInPoly({ x: px, y: y - 18 }, p)));
+  if (inGround(x - 68) && inGround(x + 68)) { c.fillStyle = gradient(c, y - 42, y, EARTH[level.theme][1], '#3d2836'); c.fillRect(x - 66, y - 38, 132, 40); }
   level.solids.forEach((s, i) => paintSolid(c, s, level.theme, i * 131 + level.id.length * 17));
   // Rails show where moving things travel, which is also where ink will not hold.
   c.save();

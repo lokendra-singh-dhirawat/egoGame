@@ -24,7 +24,7 @@ const specs: LevelSpec[] = [
       ground([[L, 160], [60, 160], [330, 510], [430, 520], [520, 520], [520, 440], [586, 440], [586, 480], [714, 480], [714, 440], [R, 440]]),
       block(800, 390, 90, 100, 'hay'),
     ],
-    solution: [[[400, 516], [470, 488], [526, 432]]],
+    solution: [[[324, 578], [426, 502], [496, 460]]],
   },
   {
     name: 'Whoa There!', tip: 'Too fast! Draw something behind the nest to stop him.',
@@ -39,7 +39,7 @@ const specs: LevelSpec[] = [
       ground([[L, 270], [50, 270], [170, 325], [230, 350], [231, 440], [330, 440], [331, 392], [420, 430], [421, 520], [510, 520], [511, 468], [620, 520], [636, 520], [636, 560], [764, 560], [764, 520], [R, 520]]),
       boulder(285, 440, 30), boulder(465, 520, 30), block(830, 480, 80, 80, 'hay'),
     ],
-    solution: [[[200, 325], [330, 374], [420, 414], [622, 508]]],
+    solution: [[[196, 330], [330, 374], [420, 414], [622, 508]]],
   },
   {
     name: 'Down the Chimney', tip: 'Steer him into the narrow gap between the barns.',
@@ -64,7 +64,7 @@ const specs: LevelSpec[] = [
     name: 'Special Delivery', tip: 'The flour sack will send him flying. Give him a soft backboard.',
     egg: [205, 397], nest: [470, 700],
     solids: [ground([[L, 420], [260, 420], [260, 700], [600, 700], [600, 260], [R, 260]], 'grass'), ground([[600, 250], [R, 250]], 'rock', 690)],
-    swings: [swing(165, 110, 268, 34, 0.95, 2.6, { phase: Math.PI })],
+    swings: [swing(165, 110, 268, 34, 0.72, 1.97, { phase: Math.PI })],
     solution: [[[597, 467], [538, 492], [537, 554]]],
   },
   {

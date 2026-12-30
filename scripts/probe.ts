@@ -31,7 +31,7 @@ const wobble = (ctrl: Pt[][], amount: number, rnd: () => number) =>
   ctrl.map((s) => s.map((p) => ({ x: p.x + (rnd() - 0.5) * 2 * amount, y: p.y + (rnd() - 0.5) * 2 * amount })));
 
 /** Share of shaky-handed copies that still win without a scratch. */
-function sturdiness(level: Level, ctrl: Pt[][], tries = 10, amount = 5) {
+function sturdiness(level: Level, ctrl: Pt[][], tries = 12, amount = Number(args.find((a) => a.startsWith('--jitter='))?.split('=')[1] ?? 5)) {
   const rnd = seededRandom(7);
   let good = 0;
   for (let i = 0; i < tries; i++) {
@@ -44,6 +44,8 @@ function score(level: Level, ctrl: Pt[][]) {
   const r = run(level, ctrl);
   // Every stroke must land in one piece and be long enough to read as a hint.
   if (r.pieces !== ctrl.length || r.ink < 45 * ctrl.length) return -2000;
+  // Hints teach better when they stay put; only the plank level is about loose ink.
+  if (level.id !== 'forest-2' && r.sim.loose.length) return -1500;
   if (r.sim.status !== 'won') return -r.near - r.sim.damage * 150;
   if (r.sim.damage > 0) return 50 - r.sim.damage * 50;
   return 100 + 1000 * sturdiness(level, ctrl) - r.ink * 0.08;

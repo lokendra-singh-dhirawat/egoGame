@@ -1,0 +1,67 @@
+# Intellectual property record
+
+This is a development record, not legal advice. Have a lawyer review it before commercial release.
+
+## Concept and history
+
+"Save the Egg!" is a browser puzzle game in which the player draws lines that guide Wobbin, an egg with a curly sprout
+and a teal scarf, into a nest. The concept brief was written by the project owner (GitHub: lokendra-singh-dhirawat).
+Development began on 30 December 2026; the Git history is the dated record of the work.
+
+The general idea of drawing lines to protect or guide an object is common to many games, and no ownership of it is
+claimed. What this project can claim is its own expression: code, character, artwork, levels, text and music.
+
+## Source code
+
+Written for this project. No code was copied from other games. It was produced with Claude, an AI assistant by
+Anthropic, under the owner's direction, and commits made that way carry a `Co-Authored-By` line.
+
+**To resolve:** the protection given to AI-assisted work differs between countries, and some require human authorship.
+Ask a lawyer how this applies, and keep records of human creative decisions such as briefs, edits and level changes.
+
+## Artwork, character, levels and text
+
+All artwork is drawn by code in `src/render` and `src/ui/icons.ts`. No image files, stock art or traced references
+were used. The levels in `src/levels` were laid out for this game and tuned with its own tools.
+
+## Music and sound
+
+All tunes and effects are defined as notes and synthesis settings in `src/audio/AudioEngine.ts`. No recordings or
+samples were used. The melodies have not been compared against a music database.
+
+## Third-party components
+
+| Component | Use | Licence |
+| --- | --- | --- |
+| Phaser 3.90.0 | Rendering, input, scenes | MIT |
+| Matter.js 0.20.0 | Physics | MIT |
+| Baloo 2, via Fontsource | Lettering | SIL Open Font License 1.1 |
+
+These ship with the game, and their notices are in `public/licenses.txt`, which is copied into every build. Vite,
+TypeScript, Vitest, tsx and Playwright are used only for development.
+
+## Contributors
+
+| Contributor | Role | Agreement |
+| --- | --- | --- |
+| lokendra-singh-dhirawat | Owner, concept, direction | Owner |
+| Claude (Anthropic) | AI assistance with code, art, levels, audio and documents | Subject to the owner's terms with Anthropic |
+
+Anyone who joins should sign a written assignment or licence before their work is merged.
+
+## Name and trademark
+
+**Not cleared. Do not describe the name as available.** A first web search on 30 December 2026 found:
+
+- [Save The Eggs - Puzzle Games](https://apps.apple.com/us/app/id6469986860) on the App Store and
+  [save the eggs](https://sameernasir.itch.io/save-the-eggs) on itch.io: nearly the same name, and also line-drawing
+  puzzles about eggs. **This is a real risk of confusion.**
+- [SAVE AN EGG](https://trademarks.justia.com/753/14/save-an-egg-75314486.html), a US registration listed as cancelled.
+- No exact "Save the Egg" registration appeared, but this was a web search, not a search of the registers.
+
+Before release, search [USPTO](https://tmsearch.uspto.gov), [EUIPO](https://euipo.europa.eu/eSearch/),
+[IP India](https://tmrsearch.ipindia.gov.in) and [WIPO](https://branddb.wipo.int) in classes 9, 28 and 41, along with
+the app stores and portals. A distinctive name, perhaps built on "Wobbin" after the same checks, would be safer. The
+name is set in `src/config.ts`; `index.html`, `package.json` and the documents also mention it.
+
+To keep clear of the games above, this project avoids their themes of crows and of smashing eggs.

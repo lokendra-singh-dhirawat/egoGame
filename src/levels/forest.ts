@@ -34,7 +34,7 @@ const specs: LevelSpec[] = [
       ground([[500, 700], [660, 700]]),
     ],
     hazards: [thorns(790, 560, 48), thorns(150, 640, 48)],
-    solution: [[[606, 348], [619, 296], [615, 261]], [[334, 375], [358, 380], [366, 393]]],
+    solution: [[[594, 367], [620, 312], [639, 302]], [[351, 448], [355, 454], [379, 410]]],
   },
   {
     name: 'Up, Up and Away', tip: 'The breeze lifts him towards the thorns. Draw a ceiling.',
@@ -89,7 +89,7 @@ const specs: LevelSpec[] = [
       ground([[515, 508], [536, 520], [536, 560], [664, 560], [664, 520], [692, 508]], 'wood'), ceiling([[690, 420], [740, 420]], 'wood'),
     ],
     hazards: [thorns(300, 695, 14), thorns(490, 690, 24)],
-    solution: [[[60, 287], [250, 248], [194, 293]]],
+    solution: [[[122, 318], [143, 351], [183, 501]]],
   },
   {
     name: 'Heart of the Forest', tip: 'Float under the thorns, then land without overshooting.',
@@ -101,7 +101,7 @@ const specs: LevelSpec[] = [
     ],
     hazards: [thorns(245, 80, 36), thorns(310, 85, 40), thorns(375, 80, 36), thorns(440, 85, 40), thorns(860, 560, 44)],
     winds: [{ x: 210, y: 40, w: 250, h: 375, ax: 300, ay: -1600 }],
-    solution: [[[225, 208], [350, 200], [460, 160]], [[774, 358], [788, 310], [784, 250]]],
+    solution: [[[352, 185], [347, 173], [450, 150]], [[732, 379], [761, 316], [755, 317]]],
   },
 ];
 

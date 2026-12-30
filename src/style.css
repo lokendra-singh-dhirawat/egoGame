@@ -1,0 +1,6 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #5ec8f2; overscroll-behavior: none; }
+body { position: fixed; inset: 0; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+#game, #game canvas { display: block; touch-action: none; }
+#loading { position: fixed; inset: 0; display: grid; place-items: center; }
+#loading i { width: 44px; height: 56px; background: #fff; border: 4px solid #46305e; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; animation: wobble .7s ease-in-out infinite alternate; transform-origin: 50% 90%; }
+@keyframes wobble { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
