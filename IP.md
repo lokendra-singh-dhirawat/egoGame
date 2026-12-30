@@ -4,12 +4,20 @@ This is a development record, not legal advice. Have a lawyer review it before c
 
 ## Concept and history
 
-"Save the Egg!" is a browser puzzle game in which the player draws lines that guide Wobbin, an egg with a curly sprout
-and a teal scarf, into a nest. The concept brief was written by the project owner (GitHub: lokendra-singh-dhirawat).
+"Save the Egg!" is a browser adventure in which the player rolls Wobbin, an egg with a curly sprout and a teal scarf,
+through large maps and draws lines that help him reach his nest. The concept brief was written by the project owner (GitHub: lokendra-singh-dhirawat).
 Development began on 30 December 2026; the Git history is the dated record of the work.
 
-The general idea of drawing lines to protect or guide an object is common to many games, and no ownership of it is
-claimed. What this project can claim is its own expression: code, character, artwork, levels, text and music.
+| Date | Event |
+| --- | --- |
+| 30 December 2026 | First version: 40 single-screen puzzles |
+| 30 December 2026 | Redesign to the owner's second brief: 40 new scrolling maps, direct control of the egg, traps, new art and sound |
+
+For the redesign the owner supplied four screenshots of other games as examples of scale and mood. None of their
+artwork, characters, layouts or names was copied or traced, and the pictures are not in the project.
+
+Drawing lines to guide an object, rolling and hopping, traps, checkpoints, stars and collectibles are common to many
+games, and no ownership of them is claimed. What this project can claim is its own expression: code, character, artwork, levels, text and music.
 
 ## Source code
 
@@ -26,7 +34,8 @@ were used. The levels in `src/levels` were laid out for this game and tuned with
 
 ## Music and sound
 
-All tunes and effects are defined as notes and synthesis settings in `src/audio/AudioEngine.ts`. No recordings or
+All tunes and effects are defined as notes and synthesis settings in `src/audio/AudioEngine.ts`; see
+[AUDIO_LICENSES.md](AUDIO_LICENSES.md). No recordings or
 samples were used. The melodies have not been compared against a music database.
 
 ## Third-party components
@@ -37,8 +46,8 @@ samples were used. The melodies have not been compared against a music database.
 | Matter.js 0.20.0 | Physics | MIT |
 | Baloo 2, via Fontsource | Lettering | SIL Open Font License 1.1 |
 
-These ship with the game, and their notices are in `public/licenses.txt`, which is copied into every build. Vite,
-TypeScript, Vitest, tsx and Playwright are used only for development.
+These ship with the game, and their notices are in `public/licenses.txt`, which is copied into every build. Portal
+builds also load that portal's own script, under its terms. Vite, TypeScript, Vitest, tsx and Playwright are used only for development.
 
 ## Contributors
 

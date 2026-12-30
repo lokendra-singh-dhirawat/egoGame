@@ -1,6 +1,6 @@
 /**
- * The game's only contact with the site hosting it. A portal build (CrazyGames, GamePix,
- * YouTube Playables...) replaces this object through `usePlatform`; nothing else changes.
+ * The game's only contact with the site hosting it. A portal build swaps this object through `usePlatform`
+ * (see src/platforms/); nothing else in the game knows which portal it is on.
  */
 export interface Platform {
   read(key: string): string | null;
@@ -11,15 +11,19 @@ export interface Platform {
   gameplayStop(): void;
   /** A natural pause between levels, where a portal may show an ad. Resolves when play may go on. */
   breakpoint(): Promise<void>;
+  /** Whether the game may offer to share a result. */
+  sharing: boolean;
 }
 
-export let platform: Platform = {
+export const webPlatform: Platform = {
   read(key) { try { return localStorage.getItem(key); } catch { return null; } },
   write(key, value) { try { localStorage.setItem(key, value); } catch { /* Private browsing: progress lasts for this visit. */ } },
   ready() {},
   gameplayStart() {},
   gameplayStop() {},
   async breakpoint() {},
+  sharing: true,
 };
 
+export let platform: Platform = webPlatform;
 export function usePlatform(p: Partial<Platform>): void { platform = { ...platform, ...p }; }

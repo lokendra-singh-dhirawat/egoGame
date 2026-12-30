@@ -46,10 +46,11 @@ export class MenuScene extends BaseScene {
     new Button(this, bx, by + step, { icon: 'grid', text: 'Levels', tone: 'blue', ...mid }, () => this.go('Worlds', { mode: 'classic' }));
     new Button(this, bx - 118, by + step * 1.94, { icon: 'medal', text: 'Challenge', tone: 'yellow', ...mid, w: 224, size: 26 }, () => this.go('Worlds', { mode: 'challenge' }));
     new Button(this, bx + 118, by + step * 1.94, { icon: 'heart', text: 'Perfect', tone: 'pink', ...mid, w: 224, size: 26 }, () => this.go('Worlds', { mode: 'perfect' }));
-    const daily = new Button(this, bx, by + step * 2.88, { icon: 'calendar', text: 'Daily Puzzle', tone: 'violet', ...mid }, () => this.go('Daily'));
+    const daily = new Button(this, bx, by + step * 2.88, { icon: 'calendar', text: 'Daily Road', tone: 'violet', ...mid }, () => this.go('Daily'));
     if (!save.daily[dayKey()]) this.badge(daily, 212, -38);
 
     new Button(this, w - 74, 74, { icon: 'gear', tone: 'grey', w: 96, h: 96 }, () => this.go('Settings'));
+    new Button(this, w - 182, 74, { icon: 'info', tone: 'blue', w: 96, h: 96 }, () => this.go('About'));
     const outfits = new Button(this, 74, 74, { icon: 'egg', tone: 'pink', w: 96, h: 96 }, () => this.go('Skins'));
     if (SKINS.some((s) => isUnlocked(s, save) && !save.seenSkins.includes(s.id))) this.badge(outfits, 38, -36);
   }
@@ -62,7 +63,7 @@ export class MenuScene extends BaseScene {
 
   /** Letters sit on a gentle arc and bob in turn. */
   private logo(cx: number, y: number): void {
-    const k = Math.min(1, (this.view.w - 90) / 910), letters = [...GAME_TITLE].map((ch) => title(this, 0, 0, ch, 112).setScale(k));
+    const k = Math.min(1, (this.view.w - (this.view.portrait ? 90 : 500)) / 910), letters = [...GAME_TITLE].map((ch) => title(this, 0, 0, ch, 112).setScale(k));
     const widths = letters.map((l) => (l.text === ' ' ? 34 * k : (l.width - 50) * k)), total = widths.reduce((a, b) => a + b, 0);
     const colours = ['#ffe07a', '#ffb0c2', '#9be86a', '#8fdcff'];
     let x = cx - total / 2;

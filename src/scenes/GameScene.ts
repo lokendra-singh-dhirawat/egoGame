@@ -1,320 +1,227 @@
 import type Phaser from 'phaser';
-import { audio } from '../audio/AudioEngine';
-import { EGG_NAME, GAME_TITLE } from '../config';
-import { addBackdrop } from '../entities/Backdrop';
+import { audio, type Sound } from '../audio/AudioEngine';
+import { GAME_TITLE } from '../config';
+import { Parallax } from '../entities/Backdrop';
 import { EggView } from '../entities/EggView';
-import { drawHint, drawInk } from '../entities/InkView';
-import { inkPlan, LEVELS, WORLDS, type InkPlan } from '../levels';
+import { WorldView } from '../entities/WorldView';
+import { LEVELS, WORLDS } from '../levels';
 import { dailyLevel } from '../levels/daily';
 import type { Level } from '../levels/types';
-import { BOMB_R, FIELD_H, FIELD_W, STEP_MS, TNT_REACH } from '../physics/constants';
-import { geyserPower, moverAt, swingAngle, swingAt } from '../physics/motion';
-import { EGG_CENTROID, Simulation, type LossReason } from '../physics/Simulation';
-import { bake, ellipse, picture } from '../render/bake';
+import { INK_BOTTLE, STEP_MS, SURFACES, type SurfaceName } from '../physics/constants';
+import { Simulation, type LossReason } from '../physics/Simulation';
+import { ellipse, picture } from '../render/bake';
 import { EGG_PIC, paintShellHalf } from '../render/egg';
-import { KEY_PIC, NEST_PIC, paintBranch, paintBricks, paintKey, paintNestBack, paintNestFront, paintPlatform, paintRock, paintSack, paintTnt, TNT_PIC } from '../render/props';
-import { paintBurr, paintScenery } from '../render/terrain';
-import { Drawing, drawSolution } from '../systems/Drawing';
+import { Controls } from '../systems/Controls';
+import { Drawing, INK_RULES } from '../systems/Drawing';
+import { Follow } from '../systems/Follow';
+import { Journey } from '../systems/Journey';
 import { platform } from '../systems/platform';
-import { mergeResult, persist, save, type Mode, type Result } from '../systems/save';
-import { scoreFor, starsFor } from '../systems/scoring';
+import { MAPS_REV, mergeResult, persist, save, type Mode, type Result } from '../systems/save';
+import { goalsOf, scoreFor, starsOf, timeLimit, type Run } from '../systems/scoring';
 import { isUnlocked, skinById, SKINS } from '../systems/skins';
-import { Dialog, toast } from '../ui/dialog';
-import { InkMeter } from '../ui/InkMeter';
-import { Button, DARK, iconImage, label, panel, star, title } from '../ui/widgets';
-import { lerp, type Pt } from '../utils/geometry';
+import { toast, type Dialog } from '../ui/dialog';
+import { Hud, insetsFor, type HudAction } from '../ui/Hud';
+import { lossDialog, pauseDialog, winDialog } from '../ui/results';
+import { DARK, label, panel } from '../ui/widgets';
+import { clamp, dist, lerp, type Pt } from '../utils/geometry';
 import { BaseScene } from './BaseScene';
 
-export interface GameArgs { mode: Mode; levelId?: string; day?: string }
+export interface GameArgs { mode: Mode; levelId?: string; day?: string; again?: boolean }
 
-const TRIES = 3;
+const LIVES = 3;
 /** The world slows down while the pencil is on the page, so there is time to think. */
 const SLOW = 0.35;
-const LOSS: Record<LossReason, [string, string]> = {
-  broken: ['Cracked it!', 'That landing was much too hard.'],
-  cracked: ['Not perfect!', 'Perfect Save allows no cracks at all.'],
-  spikes: ['Ouch!', 'Pointy things and eggs do not mix.'],
-  thorns: ['Prickly!', 'Keep away from the brambles.'],
-  water: ['Adrift!', 'He floats, but there is no way out of that pond.'],
-  lava: ['Hard-boiled!', 'Lava is far too hot for an egg.'],
-  locked: ['Locked!', 'This nest needs its key first.'],
-  blast: ['Kaboom!', 'He was much too close to that TNT.'],
-  lost: ['Bye-bye, egg!', 'He rolled right out of the picture.'],
-  stuck: ['Stuck!', 'He needs a push in the right direction.'],
-};
+/** Failures before the bulb appears; it also appears after this many seconds without getting any further. */
+const HINT_FAILS = 2, HINT_WAIT = 40;
+const INTRO = 2.6;
+const DUST: Partial<Record<SurfaceName, number>> = { snow: 0xffffff, ice: 0xe2f6ff, sand: 0xf6d79c, mud: 0x6b4f38, cloud: 0xffffff, moon: 0xd9cdf2, ink: 0xb7a8ff };
+const SOUND: Partial<Record<string, Sound>> = { coin: 'coin', gem: 'gem', bottle: 'bottle', key: 'key', checkpoint: 'flag', hop: 'hop', spring: 'boing', splash: 'splash', crumble: 'crumble', crate: 'crate', plate: 'plate', door: 'door' };
+const SPARK: Partial<Record<string, [count: number, tint: number]>> = { coin: [5, 0xffe07a], gem: [18, 0xff9ac8], bottle: [14, 0xb7a8ff], key: [16, 0xffe07a], checkpoint: [18, 0x9be86a], splash: [16, 0xbfeaff], crate: [16, 0xd9a066], crumble: [6, 0xcbb394], spring: [8, 0xffc49a] };
 
+/** One attempt at a level: joins the simulation, the player's hands and the picture. */
 export class GameScene extends BaseScene<GameArgs> {
   private level!: Level;
-  private plan!: InkPlan;
-  private budget = 0;
+  private sim!: Simulation;
   private drawing!: Drawing;
-  private sim: Simulation | null = null;
-  private phase: 'draw' | 'run' | 'over' = 'draw';
-  private tool: 'pencil' | 'eraser' = 'pencil';
-  private pointer: number | null = null;
+  private journey!: Journey;
+  private follow!: Follow;
+  private controls!: Controls;
+  private world!: WorldView;
+  private parallax!: Parallax;
+  private hud!: Hud;
+  private egg!: EggView;
+  private tip: Phaser.GameObjects.Container | null = null;
   private dialog: Dialog | null = null;
+
+  private phase: 'intro' | 'play' | 'fail' | 'won' = 'play';
   private paused = false;
+  private tool: 'pencil' | 'eraser' = 'pencil';
+  /** The finger that is drawing. */
+  private pointer: number | null = null;
   private lag = 0;
-  private seconds = 0;
-  private attempts = 0;
-  private triesLeft = TRIES;
+  private intro = 0;
   private failures = 0;
-  private linesBefore = 0;
-  /** How many of the player's lines the simulation already has. */
-  private inkInPlay = 0;
+  private lives = LIVES;
   private hintShown = false;
-  private warnedLoose = false;
-  private trail: Pt[] = [];
-  private wetSize = 0;
+  private waited = 0;
   private shownDamage = 0;
-  private screamed = false;
+  private wetSize = 0;
+  private dustIn = 0;
+  private stillFor = 0;
+  private warnedLoose = false;
+  private debris: Phaser.GameObjects.GameObject[] = [];
   /** What to show once a run has ended; kept so that a resize can show it again. */
   private ending: (() => void) | null = null;
-  private terrainKey = '';
-
-  private field!: Phaser.GameObjects.Container;
-  private ink!: Phaser.GameObjects.Graphics;
-  private pen!: Phaser.GameObjects.Graphics;
-  private water!: Phaser.GameObjects.Graphics;
-  private breeze!: Phaser.GameObjects.Graphics;
-  private lavaBombs!: Phaser.GameObjects.Graphics;
-  private keys: Phaser.GameObjects.Image[] = [];
-  private tnt: Phaser.GameObjects.Image[] = [];
-  private bricks: { index: number; pic: Phaser.GameObjects.Image }[] = [];
-  private padlock: Phaser.GameObjects.Container | null = null;
-  private linesLeftText: Phaser.GameObjects.Text | null = null;
-  private ropes!: Phaser.GameObjects.Graphics;
-  private looseInk: Phaser.GameObjects.Graphics[] = [];
-  private movers: Phaser.GameObjects.Image[] = [];
-  private swings: Phaser.GameObjects.Image[] = [];
-  private fallers: Phaser.GameObjects.Image[] = [];
-  private planks: Phaser.GameObjects.Image[] = [];
-  private debris: Phaser.GameObjects.GameObject[] = [];
-  private egg!: EggView;
-  private meter!: InkMeter;
-  private playButton!: Button;
-  private tools!: { pencil: Button; eraser: Button; undo: Button; reset: Button };
-  private hintButton!: Button;
-  private triesText: Phaser.GameObjects.Text | null = null;
-  private tip: Phaser.GameObjects.Container | null = null;
 
   constructor() { super('Game'); }
 
-  /** How many lines the level waits for before the egg sets off by itself. */
-  private get linesNeeded(): number {
-    return Math.max(1, this.level.solution.filter((_, i) => !this.level.solutionAt?.[i]).length);
-  }
-
   protected build(): void {
-    const { mode, levelId, day } = this.args;
+    const { mode, levelId, day, again } = this.args;
     this.level = mode === 'daily' ? dailyLevel(day!) : LEVELS.find((l) => l.id === levelId)!;
-    this.plan = inkPlan(this.level);
-    this.budget = mode === 'challenge' ? this.plan.tight : this.plan.budget;
-    this.drawing = new Drawing(this.level, this.budget);
-    Object.assign(this, { sim: null, phase: 'draw', tool: 'pencil', pointer: null, dialog: null, paused: false, seconds: 0, attempts: 0, triesLeft: TRIES, failures: 0, hintShown: false, warnedLoose: false, trail: [], ending: null });
+    this.sim = new Simulation(this.level, mode === 'perfect');
+    this.drawing = new Drawing(this.level, mode === 'challenge' ? INK_RULES.tight : INK_RULES.normal);
+    this.journey = new Journey(this.level);
+    Object.assign(this, { phase: again ? 'play' : 'intro', intro: 0, tool: 'pencil', pointer: null, dialog: null, tip: null, paused: false, lag: 0, failures: 0, lives: LIVES, hintShown: false, waited: 0, shownDamage: 0, wetSize: 0, stillFor: 0, warnedLoose: false, ending: null, debris: [] });
+    save.stats.launches++;
 
     audio.playMusic(this.level.theme);
+    this.controls = new Controls(this, (p) => ({ x: p.x / this.view.zoom, y: p.y / this.view.zoom }));
     this.layout();
     this.bindInput();
     platform.gameplayStart();
-    this.events.once('shutdown', () => { platform.gameplayStop(); this.dropTerrain(); });
+    const away = () => { if (this.phase === 'play' || this.phase === 'intro') this.openPause(); };
+    this.game.events.on('hidden', away); this.game.events.on('held', away);
+    this.events.once('shutdown', () => { this.game.events.off('hidden', away); this.game.events.off('held', away); audio.roll(0); platform.gameplayStop(); this.world.destroy(); });
   }
 
   /** Rebuilds the picture for the new window; the level carries on where it was. */
   protected onResize(): void {
     this.dialog = null;
-    this.children.removeAll(true);
+    this.dropPen();
+    this.controls.release();
+    this.world.destroy();
     this.tweens.killAll();
+    this.children.removeAll(true);
     this.layout();
-    if (this.paused) this.openPause();
-    else if (this.ending) this.ending();
+    if (this.paused) { this.paused = false; this.openPause(); } else this.ending?.();
   }
 
   // ---------------------------------------------------------------- picture
 
   private layout(): void {
-    const { view, level } = this;
-    const top = view.portrait ? 150 : 0, spare = view.h - FIELD_H - (view.portrait ? 340 : 0);
-    const ox = (view.w - FIELD_W) / 2, oy = top + spare / 2;
-
-    addBackdrop(this, view, level.theme);
-    this.dropTerrain();
-    const name = `terrain-${level.id}-${Math.round(view.w)}x${Math.round(view.h)}`;
-    const land = bake(this, name, view.w, view.h, (c) => { c.translate(ox, oy); paintScenery(c, level); }, 2);
-    this.terrainKey = land.key;
-    this.add.image(view.w / 2, view.h / 2, land.key).setScale(1 / land.res);
-
-    const prop = (x: number, y: number, key: string, w: number, h: number, paint: Parameters<typeof picture>[6]) => picture(this, x, y, key, w, h, paint);
-    const g = () => this.add.graphics();
-    this.water = g(); this.breeze = g(); this.ropes = g(); this.ink = g(); this.pen = g();
-    this.movers = level.movers.map((m) => prop(0, 0, `mover-${m.w}x${m.h}-${m.mat}-${!!m.deadly}`, m.w + 28, m.h + 28, (c) => paintPlatform(c, m.w, m.h, m.mat, !!m.deadly)).setRotation(m.angle));
-    this.swings = level.swings.map((s) => prop(0, 0, `swing-${s.kind}-${s.r}`, s.r * 2 + 28, s.r * 2 + 28, (c) => (s.kind === 'burr' ? paintBurr(c, s.r + 14, s.r + 14, s.r) : paintSack(c, s.r))));
-    this.fallers = level.fallers.map((f) => (f.kind === 'rock' ? prop(f.x, f.y, `rock-${f.r}`, f.r * 2 + 12, f.r * 2 + 12, (c) => paintRock(c, f.r)) : prop(f.x, f.y, `branch-${f.r}`, f.r * 2 + 16, 36, (c) => paintBranch(c, f.r * 2))));
-    this.planks = level.seesaws.map((s) => prop(s.x, s.y, `plank-${s.w}`, s.w + 28, 44, (c) => paintPlatform(c, s.w, 16, 'wood', false)).setRotation(s.angle));
-    const pins = level.seesaws.map((s) => prop(s.x, s.y, 'pin', 24, 24, (c) => { ellipse(c, 12, 12, 11, 11, '#6d3f26'); ellipse(c, 12, 11, 7, 7, '#ffd166'); }));
-    const nestY = level.nest.y + 20 - NEST_PIC / 2;
-    const back = prop(level.nest.x, nestY, 'nest-back', NEST_PIC, NEST_PIC, paintNestBack), front = prop(level.nest.x, nestY, 'nest-front', NEST_PIC, NEST_PIC, paintNestFront);
-    this.lavaBombs = g();
-    this.keys = level.keys.map((k) => prop(k.x, k.y, `key-${k.label ?? ''}`, KEY_PIC, KEY_PIC, (c) => paintKey(c, k.label)));
-    this.tnt = level.tnt.map((t) => prop(t.x, t.y, 'tnt', TNT_PIC, TNT_PIC, paintTnt));
-    this.bricks = level.solids.flatMap((s, index) => {
-      if (s.mat !== 'brick') return [];
-      const [a, , b] = s.outline, w = b.x - a.x, h = b.y - a.y;
-      return [{ index, pic: prop((a.x + b.x) / 2, (a.y + b.y) / 2, `bricks-${w}x${h}`, w + 8, h + 8, (c) => paintBricks(c, w, h)) }];
-    });
-    this.egg = new EggView(this, level.egg.x, level.egg.y, skinById(save.skin), 1, EGG_CENTROID.y);
-    this.field = this.add.container(ox, oy, [back, this.breeze, this.ink, this.pen, this.ropes, ...this.bricks.map((b) => b.pic), ...this.tnt, ...this.keys, ...this.movers, ...this.swings, ...this.planks, ...pins, this.egg.root, this.water, front, this.lavaBombs, ...this.fallers]);
-    if (level.question) this.askQuestion(level.question);
-    this.padlock = null;
-    if (level.keys.length) {
-      this.padlock = this.add.container(level.nest.x, level.nest.y - 92, [iconImage(this, 0, 2, 'lock', 46, 0x5c3413), iconImage(this, 0, 0, 'lock', 36, 0xffd24a)]);
-      this.field.add(this.padlock);
+    const { view, level, sim } = this, { mode } = this.args;
+    this.parallax = new Parallax(this, view, level.theme, level.mood);
+    this.follow = new Follow(level, view, insetsFor(view));
+    this.follow.setZoom(save.zoom);
+    this.world = new WorldView(this, level, view.zoom * this.follow.base * 1.05);
+    this.world.attach(sim);
+    this.egg = new EggView(this, sim.egg.position.x, sim.egg.position.y, skinById(save.skin));
+    this.egg.crack(sim.damage);
+    this.world.stage.add(this.egg.root);
+    if (level.mood === 'night' || level.theme === 'cave' || level.theme === 'haunted') {
+      picture(this, view.w / 2, view.h / 2, `vignette-${Math.round(view.w)}x${Math.round(view.h)}`, view.w, view.h, (c) => { const { w, h } = view, r = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.38, w / 2, h / 2, Math.hypot(w, h) * 0.56); r.addColorStop(0, 'rgba(18,10,45,0)'); r.addColorStop(1, 'rgba(18,10,45,.6)'); c.fillStyle = r; c.fillRect(0, 0, w, h); }, 0.4);
     }
-    this.looseInk = []; this.debris = [];
-    if (this.sim) this.splitInk();
-
-    this.buildHud(ox, oy);
-    this.redrawInk();
-    this.syncMoving();
-    if (this.sim) { this.egg.idle = false; this.egg.crack(this.sim.damage); if (this.sim.status === 'lost' && !['stuck', 'water', 'locked'].includes(this.sim.reason!)) this.egg.setVisible(false); }
-  }
-
-  /** A wooden sign with the level's question. */
-  private askQuestion(q: { text: string; x: number; y: number }): void {
-    const text = label(this, 0, 0, q.text, 46, '#5c3413', { fontStyle: '800' }), w = Math.ceil((text.width + 70) / 20) * 20;
-    this.field.add(this.add.container(q.x, q.y, [panel(this, 0, 0, w, 92, ['#f6d79c', '#dba766'], '#8a5a34'), text]).setAngle(-2));
-  }
-
-  private buildHud(ox: number, oy: number): void {
-    const { view, level } = this, up = view.portrait, lx = ox - 70, rx = ox + FIELD_W + 70;
-    const at = (i: number): [number, number] => (up ? [ox + 86 + i * 152, oy + FIELD_H + 92] : [rx, view.h / 2 - 290 + i * 116]);
-    const size = up ? 112 : 100;
-    const tool = (i: number, icon: ConstructorParameters<typeof Button>[3]['icon'], tone: 'blue' | 'violet' | 'pink', run: () => void) => new Button(this, ...at(i), { icon, tone, w: size, h: size }, run);
-    this.tools = {
-      pencil: tool(0, 'pencil', 'violet', () => this.pickTool('pencil')),
-      eraser: tool(1, 'eraser', 'violet', () => this.pickTool('eraser')),
-      undo: tool(2, 'undo', 'blue', () => { this.drawing.undo(); this.changed(); }),
-      reset: tool(3, 'reset', 'pink', () => { this.drawing.clear(); audio.play('erase'); this.changed(); }),
-    };
-    this.playButton = up ? new Button(this, ox + 760, oy + FIELD_H + 88, { icon: 'play', tone: 'green', w: 232, h: 134 }, () => this.togglePlay())
-      : new Button(this, rx, view.h / 2 + 208, { icon: 'play', tone: 'green', w: 128, h: 150 }, () => this.togglePlay());
-
-    const pauseAt: [number, number] = up ? [ox + 70, oy - 76] : [lx, oy + 66];
-    new Button(this, ...pauseAt, { icon: 'pause', tone: 'yellow', w: size - 4, h: size - 4 }, () => this.openPause());
-    this.hintButton = new Button(this, ...(up ? [ox + FIELD_W - 70, oy - 76] as const : [lx, oy + FIELD_H - 66] as const), { icon: 'hint', tone: 'yellow', w: size - 4, h: size - 4 }, () => { this.hintShown = true; this.redrawInk(); });
-    this.hintButton.root.setVisible(this.failures >= 2);
-
-    const world = WORLDS.find((w) => w.levels.includes(level));
-    const name = world ? `${WORLDS.indexOf(world) + 1}-${world.levels.indexOf(level) + 1}` : 'Daily';
-    this.meter = up ? new InkMeter(this, view.w / 2, oy - 52, 560, false, this.plan, this.budget) : new InkMeter(this, lx, view.h / 2 + 34, 400, true, this.plan, this.budget);
-    if (up) title(this, view.w / 2, oy - 106, `${name}  ${level.name}`, 40); else title(this, lx, oy + 152, name, 40);
-    this.linesLeftText = title(this, this.playButton.root.x, this.playButton.root.y - (up ? 88 : 96), '', 26, '#ffe07a');
-    this.triesText = this.args.mode === 'challenge' ? title(this, up ? view.w / 2 : lx, up ? oy - 12 : oy + 196, '', 26, '#ffe07a') : null;
+    const w = WORLDS.findIndex((x) => x.levels.includes(level)), name = w >= 0 ? `Level ${w + 1}-${WORLDS[w].levels.indexOf(level) + 1}` : 'Daily';
+    this.hud = new Hud(this, view, level, this.journey, name, mode === 'challenge', (a) => this.act(a));
+    this.controls.usePads(this.hud.pads);
 
     this.tip = null;
-    if (this.phase === 'draw' && !this.drawing.strokes.length) {
-      const text = label(this, 0, 0, up ? level.tip : `${level.name}: ${level.tip}`, 27, DARK, { wordWrap: { width: 700 } });
-      // Kept clear of the egg when it starts in the middle of the top edge.
-      const low = level.egg.y < 150 && level.egg.x > 80 && level.egg.x < 820;
-      this.tip = this.add.container(view.w / 2, low ? oy + FIELD_H - 24 - text.height / 2 : oy + 14 + text.height / 2, [panel(this, 0, 0, Math.ceil((text.width + 70) / 20) * 20, Math.ceil(text.height / 10) * 10 + 26), text]);
+    if (this.phase !== 'won' && sim.time < 4) {
+      const text = label(this, 0, 0, `${level.name}\n${level.tip}`, 27, DARK, { wordWrap: { width: view.portrait ? 640 : 700 } });
+      this.tip = this.add.container(view.w / 2, (view.portrait ? 320 : 180), [panel(this, 0, 0, Math.ceil((text.width + 70) / 20) * 20, Math.ceil(text.height / 10) * 10 + 26), text]);
     }
-    this.refreshHud();
+    this.follow.jump(this.phase === 'intro' ? level.nest : sim.egg.position);
+    if (this.phase === 'fail') this.egg.setVisible(false);
+    this.redrawInk();
+    this.show(0);
   }
 
-  private refreshHud(): void {
-    const drawing = this.phase === 'draw', any = this.drawing.strokes.length > 0, more = this.linesNeeded - this.drawing.strokes.length;
-    this.linesLeftText?.setText(drawing && any && more > 0 ? `${more} more ${more === 1 ? 'line' : 'lines'}` : '');
-    this.tools.pencil.setTone(this.tool === 'pencil' ? 'violet' : 'grey').setEnabled(this.phase !== 'over');
-    this.tools.eraser.setTone(this.tool === 'eraser' ? 'violet' : 'grey').setEnabled(drawing);
-    this.tools.undo.setEnabled(drawing && this.drawing.canUndo);
-    this.tools.reset.setEnabled(drawing && any);
-    this.playButton.setFace(drawing ? 'play' : 'stop').setTone(drawing ? 'green' : 'pink');
-    this.meter.set(this.drawing.remaining / this.budget);
-    this.triesText?.setText(`${this.triesLeft} ${this.triesLeft === 1 ? 'try' : 'tries'}`);
+  /** Puts everything where it belongs for this frame. */
+  private show(dt: number): void {
+    const { sim, follow, world } = this, o = follow.offset, p = sim.egg.position, k = this.lag / STEP_MS, v = sim.egg.velocity;
+    // Shown between two physics steps, so motion is smooth at any refresh rate.
+    if (this.phase === 'play' || this.phase === 'intro') this.egg.place(p.x - v.x * 0.5 * (1 - k), p.y - v.y * 0.5 * (1 - k), sim.egg.angle, sim.grounded ? sim.normal : undefined);
+    world.root.setPosition(o.x, o.y).setScale(follow.scale);
+    world.update(dt, sim, follow.box);
+    const s = follow.share;
+    this.parallax.scroll(s.x, s.y);
+    this.hud.update(dt, { coins: sim.coins.filter(Boolean).length, gems: sim.gems, seconds: sim.time, limit: timeLimit(this.level), ink: this.drawing.share, lives: this.lives, checkpoint: sim.checkpoint, tool: this.tool, undo: this.drawing.canUndo });
   }
 
-  private redrawInk(): void {
-    this.ink.clear();
-    // Lines meant for later stay on show while the egg is moving.
-    if (this.hintShown) this.level.solution.forEach((s, i) => { if (this.phase === 'draw' || this.level.solutionAt?.[i]) for (const line of drawSolution(this.level, [s]).strokes) drawHint(this.ink, line); });
-    if (this.phase === 'draw') this.trail.forEach((p, i) => { if (i % 5 === 0) this.ink.fillStyle(0xffffff, 0.45).fillCircle(p.x, p.y, 3); });
-    const held = this.drawing.anchored();
-    this.drawing.strokes.forEach((s, i) => { if (held[i] || !this.sim) drawInk(this.ink, s, held[i]); });
-  }
-
-  private splitInk(): void {
-    for (const l of this.sim!.loose.slice(this.looseInk.length)) {
-      const g = this.add.graphics();
-      drawInk(g, this.drawing.strokes[l.index], false, l.origin);
-      this.field.addAt(g, 3);
-      this.looseInk.push(g);
-    }
-  }
+  private redrawInk(): void { this.world.showInk(this.drawing.strokes, this.drawing.anchored(), this.sim, this.hintShown ? this.level.lines.map((l) => l.pts) : []); }
 
   // ---------------------------------------------------------------- input
 
+  private worldAt(p: Phaser.Input.Pointer): Pt { return this.follow.toWorld({ x: p.x / this.view.zoom, y: p.y / this.view.zoom }); }
+
   private bindInput(): void {
-    const at = (p: Phaser.Input.Pointer): Pt => ({ x: p.x / this.view.zoom - this.field.x, y: p.y / this.view.zoom - this.field.y });
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: unknown[]) => {
-      if (over.length || this.phase === 'over' || this.dialog || this.pointer !== null) return;
       audio.unlock();
+      this.skipIntro();
+      if (over.length || this.phase !== 'play' || this.dialog || this.pointer !== null) return;
       this.pointer = p.id;
-      if (this.tool === 'eraser') { this.rub(at(p)); return; }
+      if (this.tool === 'eraser') { this.rub(this.worldAt(p)); return; }
       this.hideTip();
-      if (this.sim) this.drawing.followEgg(this.sim.egg.position);
-      this.linesBefore = this.drawing.strokes.length;
-      this.drawing.begin(at(p));
-      this.sketch();
+      this.drawing.begin(this.worldAt(p), this.sim.egg.position);
     });
-    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-      if (p.id !== this.pointer) return;
-      if (this.tool === 'eraser') { this.rub(at(p)); return; }
-      const count = this.drawing.strokes.length, hadInk = this.drawing.remaining > 1;
-      if (this.sim) this.drawing.followEgg(this.sim.egg.position);
-      if (this.drawing.move(at(p)) > 0) audio.play('draw');
-      if (this.drawing.strokes.length !== count) this.inkDried();
-      if (hadInk && this.drawing.remaining <= 1) toast(this, this.view, 'Out of ink! Undo or erase to get some back.');
-      this.sketch();
-    });
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => { if (p.id === this.pointer) this.guide(p); });
     const lift = (p: Phaser.Input.Pointer) => {
       if (p.id !== this.pointer) return;
       this.pointer = null;
       if (this.tool !== 'pencil') return;
       this.drawing.end();
       this.inkDried();
-      this.warnLoose();
-      const drew = this.drawing.strokes.length > this.linesBefore;
-      if (this.phase === 'draw' && drew && this.drawing.strokes.length >= this.linesNeeded) this.togglePlay();
     };
     this.input.on('pointerup', lift);
     this.input.on('pointerupoutside', lift);
+    this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => { if (!this.dialog) this.zoomTo(dy > 0 ? 1 : save.zoom === 1 ? 0 : 2); });
     const keys: Record<string, () => void> = {
-      SPACE: () => this.togglePlay(),
-      Z: () => { if (this.phase === 'draw') { this.drawing.undo(); this.changed(); } },
-      R: () => { if (this.phase === 'draw') { this.drawing.clear(); this.changed(); } },
-      ESC: () => (this.paused ? this.closePause() : this.openPause()),
+      ESC: () => (this.paused ? this.closePause() : this.openPause()), P: () => (this.paused ? this.closePause() : this.openPause()),
+      Z: () => this.act('undo'), E: () => this.act(this.tool === 'eraser' ? 'pencil' : 'eraser'), C: () => this.act('zoom'), R: () => this.act('restart'),
+      ENTER: () => this.dialog?.main?.(), SPACE: () => this.dialog?.main?.(),
     };
-    for (const [k, run] of Object.entries(keys)) this.input.keyboard?.on(`keydown-${k}`, () => { if (this.pointer === null && (!this.dialog || this.paused && k === 'ESC')) run(); });
+    for (const [k, run] of Object.entries(keys)) this.input.keyboard?.on(`keydown-${k}`, () => { this.skipIntro(); if (!this.dialog || 'ESC P ENTER SPACE'.includes(k)) run(); });
   }
 
-  /** A line is finished: show it and, if the egg is on its way, make it solid. */
+  /** The pencil or eraser has moved, or the world has moved beneath it. */
+  private guide(p: Phaser.Input.Pointer): void {
+    if (this.phase !== 'play' || this.paused) return;
+    if (this.tool === 'eraser') { this.rub(this.worldAt(p)); return; }
+    const count = this.drawing.strokes.length, had = this.drawing.ink > 14;
+    if (this.drawing.move(this.worldAt(p), this.sim.egg.position) > 0) audio.play('draw');
+    if (this.drawing.strokes.length !== count) this.inkDried();
+    if (had && this.drawing.ink <= 14) toast(this, this.view, 'Out of ink! It trickles back, or undo a line.');
+  }
+
+  private act(a: HudAction): void {
+    if (this.phase === 'won') return;
+    switch (a) {
+      case 'pause': this.openPause(); break;
+      case 'restart': this.restart(); break;
+      case 'pencil': case 'eraser': this.tool = a; break;
+      case 'undo': if (this.drawing.canUndo) { this.drawing.undo(); audio.play('erase'); this.inkChanged(); } break;
+      case 'zoom': this.zoomTo((save.zoom + 1) % 3); break;
+      case 'hint': this.hintShown = !this.hintShown; this.redrawInk(); break;
+    }
+  }
+
+  private zoomTo(step: number): void { if (save.zoom === step) return; save.zoom = step; this.follow.setZoom(step); persist(); }
+  private restart(): void { this.go('Game', { ...this.args, again: true }); }
+  private rub(p: Pt): void { if (this.drawing.eraseAt(p, (s, q) => this.sim.asDrawn(s, q))) { audio.play('erase'); this.inkChanged(); } }
+
+  /** A line is finished. */
   private inkDried(): void {
-    if (this.sim && this.phase === 'run') { this.sim.addInk(this.drawing.strokes.slice(this.inkInPlay)); this.inkInPlay = this.drawing.strokes.length; this.splitInk(); }
-    this.changed();
+    this.inkChanged();
+    if (!this.warnedLoose && this.sim.loose.length) { this.warnedLoose = true; toast(this, this.view, 'Orange ink is not stuck to anything, so it falls!'); }
   }
-
-  private sketch(): void {
-    this.pen.clear();
-    const cur = this.drawing.current;
-    if (cur) { drawInk(this.pen, cur, true); const e = this.egg.root, tip = cur[cur.length - 1]; this.egg.lookAt(tip.x - e.x, tip.y - e.y); }
-    this.meter.set(this.drawing.remaining / this.budget);
+  private inkChanged(): void {
+    this.sim.setInk(this.drawing.strokes);
+    this.wetSize = 0;
+    this.world.sketch(this.drawing.current);
+    this.redrawInk();
   }
-
-  private rub(p: Pt): void { if (this.drawing.eraseAt(p)) { audio.play('erase'); this.changed(); } }
-
-  private changed(): void { this.pen.clear(); this.redrawInk(); this.refreshHud(); }
-
-  private pickTool(t: 'pencil' | 'eraser'): void { this.tool = t; this.refreshHud(); }
+  /** Puts the pencil down without leaving a line. */
+  private dropPen(): void { this.pointer = null; this.wetSize = 0; this.drawing.cancel(); this.sim.setWet(null); this.world.sketch(null); }
 
   private hideTip(): void {
     const t = this.tip;
@@ -322,274 +229,101 @@ export class GameScene extends BaseScene<GameArgs> {
     if (t) this.tweens.add({ targets: t, alpha: 0, y: '-=20', duration: 180, onComplete: () => t.destroy() });
   }
 
-  private warnLoose(): void {
-    if (this.warnedLoose || this.level.id === 'forest-2' || this.drawing.anchored().every(Boolean)) return;
-    this.warnedLoose = true;
-    toast(this, this.view, 'Orange ink is loose, so it will fall!');
-  }
-
   // ---------------------------------------------------------------- playing
 
-  private togglePlay(): void {
-    if (this.dialog || this.phase === 'over') return;
-    if (this.phase === 'run') { this.backToDrawing(); return; }
-    this.drawing.end();
-    this.pointer = null;
-    this.tool = 'pencil';
-    this.hideTip();
-    this.attempts++;
-    this.triesLeft--;
-    save.stats.launches++;
-    this.sim = new Simulation(this.level, this.drawing.strokes, this.args.mode === 'perfect');
-    this.inkInPlay = this.drawing.strokes.length;
-    this.phase = 'run';
-    this.lag = 0; this.shownDamage = 0; this.screamed = false;
-    this.trail = [];
-    this.egg.idle = false;
-    this.egg.feel('brave');
-    audio.play('launch');
-    this.splitInk();
-    this.changed();
-  }
-
-  private backToDrawing(): void {
-    if (this.args.mode === 'challenge' && this.triesLeft <= 0) { this.triesLeft = TRIES; this.drawing.clear(); }
-    this.sim = null;
-    this.phase = 'draw';
-    this.ending = null;
-    this.pointer = null;
-    this.drawing.cancel();
-    this.drawing.followEgg(this.level.egg);
-    for (const p of [...this.keys, ...this.tnt, ...this.bricks.map((b) => b.pic)]) p.setVisible(true).setTint(0xffffff);
-    this.dialog?.close(); this.dialog = null;
-    for (const o of [...this.looseInk, ...this.debris]) o.destroy();
-    this.looseInk = []; this.debris = [];
-    this.level.fallers.forEach((f, i) => this.fallers[i].setPosition(f.x, f.y).setRotation(0));
-    this.level.seesaws.forEach((s, i) => this.planks[i].setRotation(s.angle));
-    this.egg.root.destroy();
-    this.egg = new EggView(this, this.level.egg.x, this.level.egg.y, skinById(save.skin), 1, EGG_CENTROID.y);
-    this.field.addAt(this.egg.root, this.field.getIndex(this.water));
-    this.hintButton.root.setVisible(this.failures >= 2);
-    this.syncMoving();
-    this.changed();
-  }
-
-  update(time: number, ms: number): void {
+  update(_time: number, ms: number): void {
+    if (!this.hud || !this.egg.root.active) return;
     const dt = Math.min(ms, 50) / 1000;
-    if (!this.field?.active) return;
-    this.meter.update(dt);
-    this.paintAir(time / 1000);
-    if (this.paused) return;
-    if (this.phase !== 'over') this.seconds += dt;
-    if (this.phase === 'run' && this.sim) this.advance(this.sim, this.drawing.current ? dt * SLOW : dt);
+    const wish = this.controls.read(dt, !this.dialog);
+    if (this.paused) { audio.roll(0); return; }
+    if (this.phase === 'intro') this.playIntro(dt, wish.move !== 0 || wish.hop);
+    else if (this.phase === 'play') { this.sim.controls = wish; if (wish.move) this.hideTip(); this.advance(dt); }
+    const hand = this.pointer !== null && this.tool === 'pencil' ? this.input.manager.pointers.find((q) => q.id === this.pointer && q.isDown) ?? null : null;
+    if (this.phase !== 'intro') this.follow.update(dt, this.sim.egg.position, this.phase === 'play' ? this.sim.velocity : { x: 0, y: 0 }, hand && { x: hand.x / this.view.zoom, y: hand.y / this.view.zoom });
+    // The world may have slid along under a finger that is holding still.
+    if (hand) this.guide(hand);
+    this.show(dt);
     this.egg.update(dt);
   }
 
-  private advance(sim: Simulation, dt: number): void {
-    // The line being drawn holds the egg up as it grows.
-    const cur = this.drawing.current, size = cur?.length ?? 0;
-    if (size !== this.wetSize) { this.wetSize = size; sim.setWet(cur); }
-    this.lag += dt * 1000;
-    while (this.lag >= STEP_MS && sim.status === 'running') {
-      sim.step();
-      this.lag -= STEP_MS;
-      if (Math.round(sim.time * 120) % 5 === 0) this.trail.push({ ...sim.egg.position });
-    }
-    this.react(sim);
-    const p = sim.egg.position, k = this.lag / STEP_MS, v = sim.egg.velocity;
-    // Shown between two physics steps, so motion is smooth at any refresh rate.
-    this.egg.place(p.x - v.x * 0.5 * (1 - k), p.y - v.y * 0.5 * (1 - k), sim.egg.angle);
-    if (sim.speed > 420) this.egg.stretch(Math.atan2(v.y, v.x), Math.min(0.16, sim.speed / 6000));
-    this.syncMoving();
-    if (sim.status === 'won') this.onWin(sim);
-    else if (sim.status === 'lost') this.onLoss(sim);
+  /** Shows where home is, then glides back to the egg. */
+  private playIntro(dt: number, skip: boolean): void {
+    this.intro += dt;
+    const { nest, egg } = this.level, k = clamp((this.intro - 0.8) / (INTRO - 0.8), 0, 1), e = k * k * (3 - 2 * k);
+    this.follow.jump({ x: lerp(nest.x, egg.x, e), y: lerp(nest.y - 40, egg.y, e) });
+    if (skip || k >= 1) this.skipIntro();
+  }
+  private skipIntro(): void { if (this.phase === 'intro') { this.phase = 'play'; if (this.intro < INTRO) this.follow.jump(this.level.egg); } }
+
+  private advance(dt: number): void {
+    const { sim, drawing } = this, cur = drawing.current, size = cur?.length ?? 0;
+    // The line being drawn bears weight as it grows.
+    if (size !== this.wetSize) { this.wetSize = size; sim.setWet(cur); this.world.sketch(cur); }
+    const slow = cur ? dt * SLOW : dt;
+    this.lag += slow * 1000;
+    while (this.lag >= STEP_MS && sim.status === 'running') { sim.step(); this.lag -= STEP_MS; }
+    drawing.refill(slow);
+    this.react(dt);
+
+    const far = this.journey.share;
+    this.waited = this.journey.update(sim.egg.position) > far + 0.002 ? 0 : this.waited + dt;
+    if (this.waited > HINT_WAIT) this.offerHint();
+    if (sim.time > 6) this.hideTip();
+    if (sim.status === 'won') this.onWin();
+    else if (sim.status === 'lost') this.onLoss();
   }
 
-  private react(sim: Simulation): void {
-    this.showHappenings(sim);
-    const { egg } = this, v = sim.egg.velocity, p = sim.egg.position, n = this.level.nest;
-    for (const hit of sim.impacts.splice(0)) {
-      const power = Math.min(1, hit.speed / 700);
-      if (hit.speed > 70) { egg.hit(Math.atan2(hit.ny, hit.nx), power); audio.play(hit.surface === 'mushroom' ? 'boing' : hit.surface === 'nest' ? 'nest' : 'thud', power); }
-      if (hit.speed > 200) this.puff(hit.x, hit.y, 4 + power * 8, hit.surface === 'snow' || hit.surface === 'ice' ? 0xffffff : 0xf0dfc0);
-      if (hit.speed > 330) egg.feel('dizzy', 0.45);
-    }
-    if (sim.damage > this.shownDamage) {
-      this.shownDamage = sim.damage;
-      egg.crack(sim.damage);
-      audio.play('crack');
-      this.cameras.main.shake(110, 0.004);
-    }
-    const near = Math.hypot(p.x - n.x, p.y - n.y) < 130;
-    egg.lookAt(v.x * 12, v.y * 12);
-    egg.feel(near ? 'happy' : v.y * 60 > 330 ? 'scared' : 'brave');
-    if (v.y * 60 > 430 && !this.screamed && !near) { this.screamed = true; audio.play('eek'); }
-  }
+  private offerHint(): void { const b = this.hud.buttons.hint; if (!b.root.visible && this.level.lines.length) { b.root.setVisible(true); b.pulse(); } }
 
-  private showHappenings(sim: Simulation): void {
+  private near(x: number, y: number): number { return clamp(1.25 - dist(this.sim.egg.position, { x, y }) / 1000, 0, 1); }
+
+  /** Turns what happened in the last few steps into faces, sounds and sparks. */
+  private react(dt: number): void {
+    const { sim, egg, world } = this, v = sim.velocity, p = sim.egg.position, n = this.level.nest, speed = sim.speed;
     for (const h of sim.happenings.splice(0)) {
-      if (h.kind === 'key') {
-        const pic = this.keys[this.level.keys.indexOf(h.key)];
-        pic.setVisible(false);
-        this.puff(pic.x, pic.y, 16, h.key.wrong ? 0xff6f6f : 0xffe07a, 260);
-        audio.play(h.key.wrong ? 'wrong' : 'key');
-        if (h.key.label) toast(this, this.view, h.key.wrong ? 'Wrong answer!' : 'Correct!');
-      } else if (h.kind === 'boom') this.boom(h.x, h.y);
-      else if (h.kind === 'splash') { audio.play('splash'); this.puff(h.x, h.y - 8, 16, 0xbfeaff, 260); }
-      else if (h.kind === 'erupt') { audio.play('erupt'); this.puff(h.x, h.y - 10, 7, 0xff9a4d, 170); }
-      else this.puff(h.x, h.y, 5, 0xff8a3c, 110);
+      if (h.kind === 'noise') { audio.play(h.what, 0.6, this.near(h.x, h.y)); if (this.near(h.x, h.y) > 0.75 && (h.what === 'slam' || h.what === 'zap')) this.cameras.main.shake(120, 0.003); continue; }
+      const sound = SOUND[h.kind], spark = SPARK[h.kind];
+      if (sound) audio.play(sound, h.kind === 'coin' ? Math.random() : 0.6, h.kind === 'door' ? this.near(h.x, h.y) : 1);
+      if (spark) world.puff(h.x, h.y, spark[0], spark[1], 210);
+      if (h.kind === 'spring') { world.bounce(h.x, h.y); egg.feel('wow', 0.7); }
+      if (h.kind === 'hop') egg.stretch(-Math.PI / 2, 0.14);
+      if (h.kind === 'gem') { egg.feel('joy', 0.9); world.shout(h.x, h.y - 30, `Gem ${sim.gems.filter(Boolean).length} of ${this.level.gems.length}`, '#ffc2de'); }
+      if (h.kind === 'bottle') { this.drawing.topUp(INK_BOTTLE); world.shout(h.x, h.y - 30, 'More ink!', '#d5caff'); egg.feel('happy', 0.8); }
+      if (h.kind === 'checkpoint') { this.drawing.topUp(Infinity); this.shownDamage = sim.damage; egg.crack(sim.damage); egg.feel('joy', 0.9); world.shout(h.x, h.y - 150, 'Checkpoint!', '#bdf59a'); }
     }
-  }
-
-  private boom(x: number, y: number): void {
-    audio.play('boom');
-    this.cameras.main.shake(320, 0.012);
-    const { key, res } = bake(this, 'blast', 200, 200, (c) => { const r = c.createRadialGradient(100, 100, 5, 100, 100, 98); r.addColorStop(0, '#ffffff'); r.addColorStop(0.35, '#ffe27a'); r.addColorStop(0.7, 'rgba(255,130,60,.85)'); r.addColorStop(1, 'rgba(255,90,60,0)'); c.fillStyle = r; c.fillRect(0, 0, 200, 200); }, 2);
-    const flash = this.add.image(x, y, key).setScale(0.3 / res);
-    this.field.add(flash);
-    this.tweens.add({ targets: flash, scale: (TNT_REACH / 90) / res, alpha: { from: 1, to: 0 }, duration: 420, ease: 'Quad.out', onComplete: () => flash.destroy() });
-    this.puff(x, y, 26, 0xffb04d, 420);
-    this.puff(x, y, 16, 0x6d5560, 240);
-  }
-
-  private syncMoving(): void {
-    const t = this.sim?.time ?? 0, { level } = this;
-    level.movers.forEach((m, i) => { const p = moverAt(m, t); this.movers[i].setPosition(p.x, p.y); });
-    this.ropes.clear();
-    level.swings.forEach((s, i) => {
-      const p = swingAt(s, t);
-      this.ropes.lineStyle(9, 0x5a3a26).lineBetween(s.x, s.y, p.x, p.y).lineStyle(5, 0xd9a866).lineBetween(s.x, s.y, p.x, p.y).fillStyle(0x5a3a26).fillCircle(s.x, s.y, 10).fillStyle(0xffd166).fillCircle(s.x, s.y, 6);
-      this.swings[i].setPosition(p.x, p.y).setRotation(-swingAngle(s, t));
-    });
-    level.seesaws.forEach((s) => this.ropes.lineStyle(14, 0x6d3f26).lineBetween(s.x, s.y, s.x, s.y + 900).lineStyle(7, 0xb57a4b).lineBetween(s.x, s.y, s.x, s.y + 900));
-    this.lavaBombs.clear();
-    this.padlock?.setVisible(this.sim?.locked ?? true);
-    if (!this.sim) return;
-    this.sim.keys.forEach((k, i) => { if (k.taken) this.keys[i].setVisible(false); });
-    this.sim.tnt.forEach((b, i) => {
-      const lit = b.litAt !== null, blink = lit && Math.floor((t - b.litAt!) * 12) % 2 === 0;
-      this.tnt[i].setVisible(!b.gone).setTint(blink ? 0xffe08a : 0xffffff);
-      if (lit && !b.gone) this.lavaBombs.fillStyle(0xffe07a, 1).fillCircle(b.def.x + 14, b.def.y - 30, 5 + Math.random() * 4).fillStyle(0xffffff, 1).fillCircle(b.def.x + 14, b.def.y - 30, 3);
-    });
-    for (const b of this.bricks) if (this.sim.blown.has(b.index) && b.pic.visible) { b.pic.setVisible(false); this.puff(b.pic.x, b.pic.y, 24, 0xe08763, 330); }
-    for (const b of this.sim.bombs) {
-      const { x, y } = b.position, v = b.velocity;
-      for (let k = 4; k > 0; k--) this.lavaBombs.fillStyle(0xff7a2e, 0.42 - k * 0.08).fillCircle(x - v.x * k * 1.6, y - v.y * k * 1.6, BOMB_R - k * 1.6);
-      this.lavaBombs.fillStyle(0xc93a22).fillCircle(x, y, BOMB_R).fillStyle(0xff9a3c).fillCircle(x, y, BOMB_R - 3).fillStyle(0xffe9a0).fillCircle(x - 3, y - 3, 4);
+    for (const hit of sim.impacts.splice(0)) {
+      const power = Math.min(1, hit.speed / 700), hard = SURFACES[hit.surface]?.hardness ?? 1;
+      if (hit.speed > 70) { egg.hit(Math.atan2(hit.ny, hit.nx), power); audio.play(hit.surface === 'nest' ? 'nest' : hit.surface === 'machine' || hit.surface === 'metal' ? 'clank' : 'thud', power * (0.5 + hard / 2)); }
+      if (hit.speed > 200) world.puff(hit.x, hit.y, 4 + power * 8, DUST[hit.surface] ?? 0xf0dfc0);
+      if (hit.speed > 420 && hard > 0.4) egg.feel('dizzy', 0.45);
     }
-    this.sim.fallers.forEach((f, i) => {
-      // It trembles just before it drops, as a fair warning.
-      const shake = !f.dropped && f.def.at - t < 0.6 ? Math.sin(t * 70) * 3 : 0;
-      this.fallers[i].setPosition(f.body.position.x + shake, f.body.position.y).setRotation(f.body.angle);
-    });
-    this.sim.seesaws.forEach((b, i) => this.planks[i].setRotation(b.angle));
-    this.sim.loose.forEach((l, i) => this.looseInk[i]?.setPosition(l.body.position.x, l.body.position.y).setRotation(l.body.angle));
-  }
+    if (sim.damage > this.shownDamage) { this.shownDamage = sim.damage; egg.crack(sim.damage); audio.play('crack'); this.cameras.main.shake(110, 0.004); }
 
-  /** Water surfaces and wind, which move even while the player is thinking. */
-  private paintAir(t: number): void {
-    this.water.clear(); this.breeze.clear();
-    for (const h of this.level.hazards) if (h.kind === 'water') this.paintPool(t, h.poly[0].x, h.poly[1].x, h.poly[0].y, h.poly[0].y + 700, 0, false);
-    this.level.basins.forEach((b, i) => this.paintPool(t, Math.max(b.x1, -900), Math.min(b.x2, 1800), this.sim?.basins[i].y ?? b.y, Math.min(b.bottom, b.y + 900), b.flow, b.liquid === 'lava', this.sim ? this.sim.basins[i].y > (b.rise?.to ?? b.y) && (b.rise?.key === undefined || this.sim.keys[b.rise.key].taken) : false));
-    this.paintGeysers(t);
-    this.paintCraters(t);
-    if (this.phase === 'draw') this.keys.forEach((k, i) => k.setY(this.level.keys[i].y + Math.sin(t * 2.4 + i) * 4));
-    this.level.winds.forEach((w) => {
-      const across = Math.abs(w.ax) > Math.abs(w.ay), long = across ? w.w : w.h, wide = across ? w.h : w.w, sign = Math.sign(across ? w.ax : w.ay);
-      this.breeze.fillStyle(0xffffff, 0.07).fillRoundedRect(w.x, w.y, w.w, w.h, 30);
-      for (let i = 0; i < 16; i++) {
-        const lane = ((i * 0.618) % 1) * (wide - 30) + 15, len = 60 + (i % 4) * 22, k = (t * (0.45 + (i % 3) * 0.12) + i * 0.37) % 1;
-        const d = k * (long - len), a = Math.sin(k * Math.PI) * 0.6, start = sign > 0 ? d : long - d;
-        this.breeze.lineStyle(4, 0xffffff, a).beginPath();
-        for (let j = 0; j <= 6; j++) {
-          const u = start + sign * (len * j) / 6, v = lane + Math.sin(j * 0.9 + t * 3 + i) * 5;
-          const x = w.x + (across ? u : v), y = w.y + (across ? v : u);
-          if (j) this.breeze.lineTo(x, y); else this.breeze.moveTo(x, y);
-        }
-        this.breeze.strokePath();
-      }
-    });
-  }
+    const rolling = sim.grounded && speed > 40;
+    audio.roll(rolling ? clamp(speed / 520, 0, 1) : 0, (SURFACES[sim.footing ?? 'grass']?.hardness ?? 1) < 0.6);
+    if ((this.dustIn -= dt) <= 0 && rolling && speed > 190) { this.dustIn = 0.07; world.dust(p.x - sim.normal.x * 22, p.y - sim.normal.y * 22, DUST[sim.footing ?? 'grass'] ?? 0xe6d3b0); }
 
-  private paintPool(t: number, x1: number, x2: number, y: number, bottom: number, flow: number, hot: boolean, filling = false): void {
-    const g = this.water, coats = hot ? [[0xffd15c, 1, -3, 1.1], [0xff7a2e, 1, 4, 1.5], [0xe04a26, 0.9, 20, 0.8]] : [[0xb9f0ff, 0.6, -3, 1.6], [0x3aa5de, 0.62, 3, 2.3]];
-    const drift = Math.sign(flow) * 3;
-    for (const [colour, alpha, lift, speed] of coats) {
-      const top = (x: number) => Math.min(bottom, y + lift + Math.sin(x / 24 + t * (drift ? -drift * 1.4 : speed)) * (filling ? 5 : 3));
-      g.fillStyle(colour, alpha).beginPath().moveTo(x1, bottom).lineTo(x1, top(x1));
-      for (let x = x1 + 10; x < x2; x += 10) g.lineTo(x, top(x));
-      g.lineTo(x2, top(x2)).lineTo(x2, bottom).closePath().fillPath();
-    }
-    const span = x2 - x1, deep = bottom - y, n = Math.min(26, Math.ceil(span / 34));
-    for (let i = 0; i < n; i++) {
-      const lane = (i * 0.618) % 1;
-      if (flow && !hot) {
-        // Streaks run with the current.
-        const len = 34, x = x1 + 6 + ((((i / n) * span + t * flow * 0.8) % span) + span) % span, end = Math.min(x + len, x2 - 4);
-        g.lineStyle(3, 0xffffff, 0.45).lineBetween(x, y + 10 + lane * Math.min(deep - 16, 60), end, y + 10 + lane * Math.min(deep - 16, 60));
-      } else {
-        const k = (t * (filling ? 0.9 : 0.25) + lane * 3) % 1, by = Math.min(bottom, y + Math.min(deep, 240)) - k * (Math.min(deep, 240) - 8);
-        if (by > y + 8) g.fillStyle(hot ? 0xffd98a : 0xffffff, (hot ? 0.75 : 0.4) * (1 - k * 0.5)).fillCircle(x1 + 10 + ((i + 0.5) / n) * (span - 20), by, 2.5 + lane * (hot ? 5 : 3));
-      }
-    }
-  }
-
-  /** A glowing crater marks where lava bombs come from. */
-  private paintCraters(t: number): void {
-    for (const v of this.level.volcanoes) {
-      const g = this.water, glow = 0.5 + Math.sin(t * 5) * 0.15;
-      g.fillStyle(0xff7a2e, glow * 0.4).fillEllipse(v.x, v.y - 14, 84, 60);
-      g.fillStyle(0x4a2f3f).fillPoints([{ x: v.x - 38, y: v.y + 4 }, { x: v.x - 22, y: v.y - 20 }, { x: v.x + 22, y: v.y - 20 }, { x: v.x + 38, y: v.y + 4 }], true);
-      g.fillStyle(0xff7a2e).fillEllipse(v.x, v.y - 20, 44, 13).fillStyle(0xffe07a).fillEllipse(v.x, v.y - 19, 28, 7);
-      for (let i = 0; i < 4; i++) { const k = (t * 0.5 + i / 4) % 1; g.fillStyle(0xc9b3c0, 0.35 * (1 - k)).fillCircle(v.x + Math.sin(i * 2 + t) * 8, v.y - 26 - k * 60, 6 + k * 12); }
-    }
-  }
-
-  private paintGeysers(t: number): void {
-    for (const j of this.level.geysers) {
-      const g = this.water, power = this.sim ? geyserPower(j, this.sim.time) : 0, h = j.h * power, half = j.w / 2;
-      for (let i = 0; i < 6; i++) { const k = (t * 1.3 + i / 6) % 1; g.fillStyle(0xffffff, 0.7 * (1 - k)).fillCircle(j.x - half * 0.7 + (i * half * 1.4) / 5, j.y - k * 34, 4 + (i % 3) * 2); }
-      if (h < 10) continue;
-      for (const [w, colour, alpha] of [[1, 0x6fd0f0, 0.32], [0.72, 0xa8e8fb, 0.3], [0.36, 0xffffff, 0.22]]) {
-        g.fillStyle(colour, alpha).beginPath().moveTo(j.x - half * w * 0.7, j.y);
-        for (let k = 0; k <= 12; k++) g.lineTo(j.x - half * w * (0.7 + k * 0.02) + Math.sin(k * 1.1 - t * 14) * 4, j.y - (h * k) / 12);
-        for (let k = 12; k >= 0; k--) g.lineTo(j.x + half * w * (0.7 + k * 0.02) + Math.sin(k * 1.3 - t * 14) * 4, j.y - (h * k) / 12);
-        g.closePath().fillPath();
-      }
-      for (let i = 0; i < 9; i++) { const a = (i / 8 - 0.5) * 2, k = (t * 1.8 + i * 0.27) % 1; g.fillStyle(0xe4f9ff, 0.85 * (1 - k)).fillCircle(j.x + a * (half + k * 34), j.y - h - 12 + k * k * 74 - (1 - Math.abs(a)) * 12, 9 - k * 4); }
-    }
-  }
-
-  private puff(x: number, y: number, count: number, tint: number, speed = 120): void {
-    const { key, res } = bake(this, 'puff', 20, 20, (c) => ellipse(c, 10, 10, 9, 9, '#ffffff'));
-    const e = this.add.particles(x, y, key, { speed: { min: speed * 0.2, max: speed }, lifespan: 460, scale: { start: 0.8 / res, end: 0 }, alpha: { start: 0.9, end: 0 }, tint, emitting: false, gravityY: -40 });
-    this.field.add(e);
-    e.explode(Math.round(count));
-    this.time.delayedCall(700, () => e.destroy());
-  }
-
-  private confetti(): void {
-    const { key, res } = bake(this, 'paper', 12, 18, (c) => { c.fillStyle = '#fff'; c.fillRect(1, 1, 10, 16); });
-    const e = this.add.particles(this.level.nest.x, this.level.nest.y - 60, key, {
-      speed: { min: 260, max: 760 }, angle: { min: -140, max: -40 }, gravityY: 900, lifespan: 2300, rotate: { start: 0, end: 720 },
-      scale: { min: 0.6 / res, max: 1.1 / res }, tint: [0xff7f9f, 0xffd166, 0x7ee081, 0x6cc5ff, 0xb79bff], alpha: { start: 1, end: 0.4 }, emitting: false,
-    });
-    this.field.add(e);
-    e.explode(70);
-    this.time.delayedCall(2600, () => e.destroy());
+    this.stillFor = speed < 14 && sim.grounded ? this.stillFor + dt : 0;
+    egg.idle = this.stillFor > 0.5;
+    const danger = sim.fumes > 0.1 || v.y > 430 || sim.traps.some((t) => { const at = (t as unknown as { at?: Pt }).at ?? (t.def as Pt); return Math.abs(at.x - p.x) < 170 && Math.abs(at.y - p.y) < 170; });
+    egg.feel(Math.hypot(p.x - n.x, p.y - n.y) < 220 ? 'happy' : danger ? 'scared' : egg.idle ? 'idle' : 'brave');
+    if (this.drawing.current) { const tip = this.drawing.current.at(-1)!; egg.lookAt(tip.x - p.x, tip.y - p.y); } else if (!egg.idle) egg.lookAt(v.x * 0.2, v.y * 0.2);
+    if (speed > 480) egg.stretch(Math.atan2(v.y, v.x), Math.min(0.14, speed / 6500));
   }
 
   // ---------------------------------------------------------------- endings
 
-  /** A line still being drawn when the run ends does not count. */
-  private dropPen(): void { this.pointer = null; this.wetSize = 0; this.drawing.cancel(); this.pen.clear(); }
-
-  private onWin(sim: Simulation): void {
-    this.phase = 'over';
+  private onWin(): void {
+    const { sim, level } = this, { mode, day } = this.args;
+    this.phase = 'won';
     this.dropPen();
-    const ink = this.drawing.used, { mode } = this.args;
-    const now: Result = { stars: starsFor(ink, this.plan), score: scoreFor(ink, this.plan, sim.damage, this.seconds), ink: Math.round(ink), time: Math.round(this.seconds), attempts: this.attempts };
-    const book = mode === 'daily' ? save.daily : save.results[mode], key = mode === 'daily' ? this.args.day! : this.level.id;
+    this.hideTip();
+    audio.roll(0);
+    this.journey.share = 1;
+    const run: Run = { seconds: sim.time, gems: sim.gems.filter(Boolean).length, coins: sim.coins.filter(Boolean).length, ink: this.drawing.spent, damage: sim.damage, deaths: sim.deaths };
+    const goals = goalsOf(level, run), score = scoreFor(level, run);
+    const now: Result = { rev: MAPS_REV, goals, stars: starsOf(goals), score, ink: Math.round(run.ink), time: Math.round(run.seconds), gems: run.gems, coins: run.coins, attempts: 1 + sim.deaths };
+    const book = mode === 'daily' ? save.daily : save.results[mode], key = mode === 'daily' ? day! : level.id;
     const before = new Set(SKINS.filter((s) => isUnlocked(s, save)).map((s) => s.id));
     const { result, best } = mergeResult(book[key], now);
     book[key] = result;
@@ -597,39 +331,77 @@ export class GameScene extends BaseScene<GameArgs> {
     persist();
     const fresh = SKINS.find((s) => isUnlocked(s, save) && !before.has(s.id));
 
-    this.egg.feel('joy');
-    this.tweens.add({ targets: this.egg.root, y: '-=26', duration: 200, yoyo: true, repeat: 1, ease: 'Quad.out' });
-    this.tweens.addCounter({ from: 0, to: 1, duration: 260, onUpdate: (t) => this.egg.place(this.egg.root.x, this.egg.root.y, lerp(sim.egg.angle, Math.round(sim.egg.angle / (Math.PI * 2)) * Math.PI * 2, t.getValue() ?? 1)) });
+    const { egg } = this, home = { x: level.nest.x, y: level.nest.y - 36 }, turn = Math.round(sim.egg.angle / (Math.PI * 2)) * Math.PI * 2, from = { ...sim.egg.position }, tilt = sim.egg.angle;
+    egg.feel('joy'); egg.idle = false;
+    this.tweens.addCounter({ from: 0, to: 1, duration: 300, onUpdate: (t) => { const k = t.getValue() ?? 1; if (egg.root.active) egg.place(lerp(from.x, home.x, k), lerp(from.y, home.y, k), lerp(tilt, turn, k)); }, onComplete: () => { if (!egg.root.active) return; egg.idle = true; this.tweens.add({ targets: egg.root, y: '-=30', duration: 200, yoyo: true, repeat: 2, ease: 'Quad.out' }); } });
     audio.play('chirp');
-    this.confetti();
-    this.refreshHud();
+    this.world.confetti(level.nest.x, level.nest.y - 60);
     this.time.delayedCall(250, () => audio.play('win'));
-    this.time.delayedCall(1000, () => { this.ending = () => this.openWin(now, best, sim.damage, fresh?.name); if (!this.dialog) this.ending(); });
+    this.time.delayedCall(1100, () => { this.ending = () => this.openWin(run, goals, score, best, fresh?.name); if (!this.dialog) this.ending(); });
   }
 
-  private onLoss(sim: Simulation): void {
-    this.phase = 'over';
+  private openWin(run: Run, goals: number, score: number, best: boolean, outfit?: string): void {
+    const { mode } = this.args, next = mode === 'daily' ? undefined : LEVELS[LEVELS.indexOf(this.level) + 1];
+    const open = next && (mode === 'classic' || save.results.classic[next.id]);
+    this.dialog = winDialog(this, this.view, this.level, run, goals, score, best, outfit, {
+      again: () => this.restart(), levels: () => this.leave(),
+      next: open ? () => { void platform.breakpoint().then(() => this.go('Game', { mode, levelId: next.id })); } : null,
+      last: mode !== 'daily' && !next,
+      share: mode === 'daily' && platform.sharing ? () => void this.share(starsOf(goals), score) : null,
+    });
+  }
+
+  private onLoss(): void {
+    const why = this.sim.reason!, p = { x: this.sim.egg.position.x, y: this.sim.egg.position.y }, { world } = this;
+    this.phase = 'fail';
     this.dropPen();
-    this.failures++;
-    const why = sim.reason!, p = { ...this.egg.root } as unknown as Pt;
+    this.controls.release();
+    this.hideTip();
+    audio.roll(0);
+    this.failures++; this.lives--;
     if (why === 'broken') save.stats.breaks++;
     persist();
-    if (why === 'lava') { audio.play('sizzle'); this.puff(p.x, p.y, 20, 0x5a4650, 170); this.puff(p.x, p.y, 14, 0xffa04d, 260); this.egg.setVisible(false); }
-    else if (why === 'broken' || why === 'blast' || why === 'spikes' || why === 'thorns') { audio.play('break'); this.shatter(p); }
-    else { this.egg.feel('sad'); audio.play(why === 'cracked' ? 'crack' : 'lose'); }
-    this.refreshHud();
-    this.time.delayedCall(850, () => { this.ending = () => this.openLoss(why); if (!this.dialog) this.ending(); });
+    if (why === 'lava' || why === 'burnt' || why === 'laser' || why === 'shock') { audio.play('sizzle'); world.puff(p.x, p.y, 20, 0x5a4650, 170); world.puff(p.x, p.y, 14, 0xffa04d, 260); this.egg.setVisible(false); }
+    else if (why === 'poison') { this.egg.feel('dizzy'); audio.play('lose'); world.puff(p.x, p.y, 14, 0x9be84f, 120); this.tweens.add({ targets: this.egg.root, alpha: 0.4, duration: 600 }); }
+    else if (why === 'lost') { this.egg.setVisible(false); audio.play('lose'); }
+    else if (why === 'cracked') { this.egg.feel('sad'); audio.play('crack'); }
+    else { audio.play('break'); this.shatter(p); }
+    this.time.delayedCall(700, () => { if (this.phase !== 'fail') return; this.ending = () => this.openLoss(why); if (!this.dialog) this.ending(); });
+  }
+
+  private openLoss(why: LossReason): void {
+    const { mode } = this.args, out = mode === 'challenge' && this.lives <= 0 ? 'Out of eggs!' : mode === 'perfect' ? 'Not perfect!' : null, helpful = this.failures >= HINT_FAILS && !out && this.level.lines.length > 0;
+    const again = () => (out ? this.restart() : this.backToFlag());
+    this.dialog = lossDialog(this, this.view, why, { out, flag: this.sim.checkpoint >= 0, again, levels: () => this.leave(), hint: helpful ? () => { this.hintShown = true; again(); } : null });
+    if (helpful) this.offerHint();
+  }
+
+  /** Carries on from the last checkpoint, with a fresh egg and a full tank. */
+  private backToFlag(): void {
+    const { sim } = this;
+    this.dialog?.close(); this.dialog = null; this.ending = null;
+    for (const o of this.debris) o.destroy();
+    this.debris = [];
+    sim.respawn();
+    this.drawing.topUp(Infinity);
+    this.shownDamage = 0; this.lag = 0; this.waited = 0;
+    this.phase = 'play';
+    this.controls.release();
+    this.egg.crack(0); this.egg.setVisible(true); this.egg.root.setAlpha(1); this.egg.feel('brave');
+    this.world.puff(sim.egg.position.x, sim.egg.position.y, 14, 0xffffff, 200);
+    audio.play('launch');
+    this.redrawInk();
   }
 
   /** The shell pops in two and leaves a rather put-out yolk. */
   private shatter(p: Pt): void {
     this.egg.setVisible(false);
     this.cameras.main.shake(180, 0.007);
-    this.puff(p.x, p.y, 14, 0xffffff, 220);
+    this.world.puff(p.x, p.y, 14, 0xffffff, 220);
     const skin = skinById(save.skin);
     for (const side of [-1, 1] as const) {
       const half = picture(this, p.x, p.y, `half-${skin.id}-${side}`, EGG_PIC, EGG_PIC, (c) => paintShellHalf(c, skin, side));
-      this.field.add(half); this.debris.push(half);
+      this.world.addFx(half); this.debris.push(half);
       this.tweens.add({ targets: half, x: p.x + side * 52, rotation: side * 1.3, duration: 480, ease: 'Quad.out' });
       this.tweens.add({ targets: half, y: { from: p.y - 8, to: p.y - 46 }, duration: 230, yoyo: true, ease: 'Quad.out' });
     }
@@ -639,7 +411,7 @@ export class GameScene extends BaseScene<GameArgs> {
       for (const s of [-1, 1]) { c.beginPath(); c.moveTo(45 + s * 9, 28); c.lineTo(45 + s * 4, 31); c.lineTo(45 + s * 9, 34); c.stroke(); }
       c.beginPath(); c.arc(45, 42, 4, Math.PI * 1.15, Math.PI * 1.85); c.stroke();
     });
-    this.field.add(yolk); this.debris.push(yolk);
+    this.world.addFx(yolk); this.debris.push(yolk);
     this.tweens.add({ targets: yolk, scaleX: { from: 0, to: yolk.scaleX }, scaleY: { from: 0, to: yolk.scaleY }, duration: 420, ease: 'Back.out' });
   }
 
@@ -648,33 +420,8 @@ export class GameScene extends BaseScene<GameArgs> {
     else this.go('Levels', { mode: this.args.mode, world: WORLDS.findIndex((w) => w.levels.includes(this.level)) });
   }
 
-  private openWin(r: Result, best: boolean, damage: number, outfit?: string): void {
-    const d = this.dialog = new Dialog(this, this.view, 620, 560, damage === 0 ? 'Perfect landing!' : 'Safe and sound!', '#a9f07a');
-    for (let i = 0; i < 3; i++) {
-      const y = i === 1 ? -168 : -150, dim = star(this, (i - 1) * 142, y, i === 1 ? 140 : 116, false);
-      d.add(dim);
-      if (i >= r.stars) continue;
-      const lit = star(this, dim.x, y, i === 1 ? 140 : 116, true), s = lit.scale;
-      d.add(lit.setScale(0));
-      this.tweens.add({ targets: lit, scale: s, angle: { from: -60, to: 0 }, delay: 260 + i * 230, duration: 380, ease: 'Back.out', onStart: () => audio.play('star', i / 2) });
-    }
-    d.add(label(this, 0, -42, `${r.score.toLocaleString('en')}`, 66, '#ef6f94', { fontStyle: '800' }), label(this, 0, 6, best ? 'New best score!' : 'points', 28, DARK));
-    const facts: [string, string][] = [['Ink', `${r.ink}`], ['Time', `${r.time}s`], ['Tries', `${r.attempts}`]];
-    facts.forEach(([k, v], i) => d.add(label(this, (i - 1) * 170, 62, v, 36, DARK, { fontStyle: '800' }), label(this, (i - 1) * 170, 94, k, 24, '#9a7f8f')));
-    if (outfit) { d.add(label(this, 0, 134, `New outfit unlocked: ${outfit}!`, 28, '#7a5fe0', { fontStyle: '800' })); this.time.delayedCall(1000, () => audio.play('unlock')); }
-
-    const i = LEVELS.indexOf(this.level), next = this.args.mode === 'daily' ? undefined : LEVELS[i + 1];
-    const open = next && (this.args.mode === 'classic' || save.results.classic[next.id]);
-    const retry = new Button(this, -205, 208, { icon: 'reset', tone: 'yellow', w: 110, h: 100 }, () => this.scene.restart(this.args));
-    const list = new Button(this, -80, 208, { icon: 'grid', tone: 'blue', w: 110, h: 100 }, () => this.leave());
-    d.add(retry.root, list.root);
-    if (open) d.add(new Button(this, 130, 208, { icon: 'next', text: 'Next', tone: 'green', w: 270, h: 110 }, () => { void platform.breakpoint().then(() => this.go('Game', { mode: this.args.mode, levelId: next.id })); }).pulse().root);
-    else if (this.args.mode === 'daily') d.add(new Button(this, 130, 208, { text: 'Share', icon: 'heart', tone: 'pink', w: 270, h: 110 }, () => void this.share(r)).root);
-    else d.add(new Button(this, 130, 208, { text: 'Done', icon: 'tick', tone: 'green', w: 270, h: 110 }, () => this.leave()).root);
-  }
-
-  private async share(r: Result): Promise<void> {
-    const text = `${GAME_TITLE} daily puzzle, ${this.args.day}: ${'⭐'.repeat(r.stars)} ${r.score} points`;
+  private async share(stars: number, score: number): Promise<void> {
+    const text = `${GAME_TITLE} daily road, ${this.args.day}: ${'⭐'.repeat(stars)} ${score} points`;
     try {
       if (navigator.share) { await navigator.share({ text, url: location.href }); return; }
       await navigator.clipboard.writeText(`${text} ${location.href}`);
@@ -684,42 +431,28 @@ export class GameScene extends BaseScene<GameArgs> {
     }
   }
 
-  private openLoss(why: LossReason): void {
-    const out = this.args.mode === 'challenge' && this.triesLeft <= 0;
-    const [head, line] = LOSS[why];
-    const d = this.dialog = new Dialog(this, this.view, 600, 400, out ? 'Out of tries!' : head, '#ff9fb0');
-    d.add(label(this, 0, -78, out ? 'Start again with a clean page.' : line, 32, DARK, { wordWrap: { width: 500 } }));
-    d.add(label(this, 0, -18, this.failures >= 2 ? 'Tap the bulb to see one way through.' : `${EGG_NAME} believes in you!`, 27, '#9a7f8f'));
-    d.add(new Button(this, -190, 96, { icon: 'grid', tone: 'blue', w: 110, h: 104 }, () => this.leave()).root);
-    if (this.failures >= 2) d.add(new Button(this, -62, 96, { icon: 'hint', tone: 'yellow', w: 110, h: 104 }, () => { this.hintShown = true; this.backToDrawing(); }).root);
-    d.add(new Button(this, this.failures >= 2 ? 130 : 70, 96, { icon: 'reset', text: 'Try again', size: 36, tone: 'green', w: this.failures >= 2 ? 250 : 350, h: 114 }, () => this.backToDrawing()).pulse().root);
-  }
+  // ---------------------------------------------------------------- pause
 
   private openPause(): void {
-    if (this.dialog) return;
+    if (this.dialog || this.paused || this.phase === 'won' || this.phase === 'fail') return;
     this.paused = true;
-    if (this.pointer !== null) { this.pointer = null; this.drawing.end(); this.inkDried(); }
-    const d = this.dialog = new Dialog(this, this.view, 540, 480, 'Paused');
-    d.add(label(this, 0, -158, this.level.name, 32, DARK));
-    d.add(new Button(this, 0, -74, { icon: 'play', text: 'Resume', tone: 'green', w: 400, h: 108 }, () => this.closePause()).root);
-    d.add(new Button(this, -105, 42, { icon: 'reset', text: 'Restart', size: 30, tone: 'yellow', w: 200, h: 96 }, () => this.scene.restart(this.args)).root);
-    d.add(new Button(this, 105, 42, { icon: 'grid', text: 'Levels', size: 30, tone: 'blue', w: 200, h: 96 }, () => this.leave()).root);
-    const toggle = (x: number, key: 'music' | 'sound') => {
-      const b: Button = new Button(this, x, 154, { icon: key, tone: save[key] ? 'violet' : 'grey', w: 110, h: 96 }, () => { save[key] = !save[key]; persist(); audio.applySettings(); b.setTone(save[key] ? 'violet' : 'grey'); });
-      return b.root;
-    };
-    d.add(toggle(-70, 'music'), toggle(70, 'sound'));
+    this.controls.release();
+    if (this.pointer !== null) { this.pointer = null; this.drawing.end(); this.inkChanged(); }
+    audio.roll(0);
+    platform.gameplayStop();
+    const { mode, day } = this.args, had = mode === 'daily' ? save.daily[day!] : save.results[mode][this.level.id];
+    this.dialog = pauseDialog(this, this.view, this.level, had?.goals ?? 0, {
+      resume: () => this.closePause(), restart: () => this.restart(), levels: () => this.leave(),
+      flag: this.sim.checkpoint >= 0 && mode !== 'challenge' && mode !== 'perfect' ? () => { this.closePause(); this.backToFlag(); } : null,
+    });
   }
 
   private closePause(): void {
+    if (!this.paused) return;
     this.paused = false;
     this.dialog?.close();
     this.dialog = null;
-    if (this.ending) this.ending();
-  }
-
-  private dropTerrain(): void {
-    if (this.terrainKey && this.textures.exists(this.terrainKey)) this.textures.remove(this.terrainKey);
-    this.terrainKey = '';
+    this.controls.release();
+    platform.gameplayStart();
   }
 }

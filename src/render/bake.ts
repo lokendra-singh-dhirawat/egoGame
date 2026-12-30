@@ -7,8 +7,8 @@ export type Ctx = CanvasRenderingContext2D;
  * Paints a w x h picture once into a texture, sharp enough for the current zoom.
  * All of the game's artwork is made this way, so there are no image files to load.
  */
-export function bake(scene: Phaser.Scene, name: string, w: number, h: number, paint: (c: Ctx) => void, maxRes = 3): { key: string; res: number } {
-  const res = Math.round(clamp(scene.cameras.main.zoom, 0.5, maxRes) * 20) / 20;
+export function bake(scene: Phaser.Scene, name: string, w: number, h: number, paint: (c: Ctx) => void, maxRes = 3, wanted = scene.cameras.main.zoom): { key: string; res: number } {
+  const res = Math.round(clamp(wanted, 0.4, maxRes) * 20) / 20;
   const key = `${name}@${res}`;
   if (!scene.textures.exists(key)) {
     const tex = scene.textures.createCanvas(key, Math.ceil(w * res), Math.ceil(h * res))!;

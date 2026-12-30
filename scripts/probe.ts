@@ -1,72 +1,77 @@
-/** Level authoring aid. `tsx scripts/probe.ts [ids]` reports; add --fix to search for a sturdier solution. */
+/**
+ * Level authoring aid: finds a way through each level and records it.
+ * `tsx scripts/probe.ts [ids] [--save] [--bare] [--shaky] [--effort=9000]`. --bare also tries to win
+ * without drawing, and --shaky with lines drawn by an unsteady hand.
+ */
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { LEVELS } from '../src/levels';
+import { GENERATED } from '../src/levels/generated';
 import type { Level } from '../src/levels/types';
-import type { Simulation } from '../src/physics/Simulation';
-import { playThrough } from '../src/systems/Drawing';
-import { dist, pathLength, type Pt } from '../src/utils/geometry';
-import { seededRandom } from '../src/utils/random';
+import { playTape, type Tape } from '../src/systems/replay';
+import { solve } from '../src/systems/solver';
+import type { Pt } from '../src/utils/geometry';
 
-const args = process.argv.slice(2);
-const fix = args.includes('--fix'), trace = args.includes('--trace');
-const ids = args.filter((a) => !a.startsWith('--'));
-const seconds = Number(args.find((a) => a.startsWith('--seconds='))?.split('=')[1] ?? 35);
+const args = process.argv.slice(2), has = (f: string) => args.includes(f), TAPES = 'tests/tapes.json';
+const effort = Number(args.find((a) => a.startsWith('--effort='))?.split('=')[1] ?? 9000);
 
-function run(level: Level, ctrl: Pt[][], log = false) {
-  let near = Infinity, n = 0;
-  const path: string[] = [];
-  const { sim, drawing } = playThrough(level, ctrl, Infinity, (sim) => {
-    near = Math.min(near, dist(sim.egg.position, { x: level.nest.x, y: level.nest.y - 34 }));
-    if (log && n++ % 24 === 0) path.push(`${sim.time.toFixed(1)}:${sim.egg.position.x.toFixed(0)},${sim.egg.position.y.toFixed(0)}${sim.fallers.map((f) => `[${f.body.position.x.toFixed(0)},${f.body.position.y.toFixed(0)}]`).join('')}`);
-  });
-  const { strokes } = drawing;
-  if (log) {
-    console.log('   ', path.join(' '));
-    console.log('    hits', sim.impacts.filter((i) => i.harm > 250).map((i) => `${i.surface}@${i.x.toFixed(0)},${i.y.toFixed(0)}:${i.harm.toFixed(0)}`).join(' '));
+/** Coins in groups of five along a winning run, so that every one can be reached and together they show the way. */
+function trail(level: Level, tape: Tape): number[] {
+  const out: number[] = [], laid = new Set(GENERATED[level.id]?.trail ?? []), own = level.coins.filter((c) => !(laid.has(c.x) && laid.has(c.y)));
+  let last = { ...level.egg }, run = 0;
+  playTape(level, tape, { each: ({ egg }) => {
+    const p = egg.position, d = Math.hypot(p.x - last.x, p.y - last.y);
+    if (d < (run % 5 ? 58 : 190)) return;
+    last = { x: Math.round(p.x), y: Math.round(p.y - 6) }; run++;
+    if ([...own, ...level.gems].some((c) => Math.hypot(c.x - last.x, c.y - last.y) < 56) || Math.hypot(level.nest.x - last.x, level.nest.y - last.y) < 130) return;
+    for (let i = 0; i < out.length; i += 2) if (Math.hypot(out[i] - last.x, out[i + 1] - last.y) < 50) return;
+    out.push(last.x, last.y);
+  } });
+  return out;
+}
+
+/**
+ * The level's lines as an unsteady hand would draw them: a wobble of 6 px either way every 60 px or so, and ends that
+ * run on for 16 px and dip a little, as people do to be sure of touching the ground.
+ */
+function shaken(level: Level): Level {
+  const bend = (k: number) => Math.sin(k * 12.9898 + level.w) * 6;
+  let k = 0;
+  const past = (a: Pt, b: Pt): Pt => { const d = Math.hypot(b.x - a.x, b.y - a.y); return { x: b.x + ((b.x - a.x) / d) * 16 + bend(k++), y: b.y + ((b.y - a.y) / d) * 16 + 6 + bend(k++) }; };
+  return { ...level, lines: level.lines.map((l) => {
+    const mid = l.pts.slice(0, -1).flatMap((a, i) => {
+      const b = l.pts[i + 1], n = Math.max(2, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / 60));
+      return Array.from({ length: n }, (_, j) => ({ x: a.x + ((b.x - a.x) * j) / n + bend(k++), y: a.y + ((b.y - a.y) * j) / n + bend(k++) })).slice(i ? 0 : 1);
+    });
+    return { ...l, pts: [past(l.pts[1], l.pts[0]), ...mid, past(l.pts.at(-2)!, l.pts.at(-1)!)] };
+  }) };
+}
+
+if (isMainThread) {
+  const ids = args.filter((a) => !a.startsWith('--')), wanted = LEVELS.filter((l) => !ids.length || ids.some((i) => l.id === i || l.id.startsWith(`${i}-`))).map((l) => l.id);
+  const tapes: Record<string, Tape> = existsSync(TAPES) ? JSON.parse(readFileSync(TAPES, 'utf8')) : {}, lines: Record<string, string> = {};
+  // A few workers share the queue, each taking the next level as it finishes one.
+  await Promise.all(Array.from({ length: Math.min(7, wanted.length) }, () => new Promise<void>((done, fail) => {
+    const w = new Worker(new URL(import.meta.url), { workerData: 'probe', argv: args });
+    const next = () => { const id = wanted.shift(); if (id) w.postMessage(id); else { void w.terminate(); done(); } };
+    w.on('message', (r: { id: string; line: string; tape?: Tape }) => { lines[r.id] = r.line; if (r.tape) tapes[r.id] = r.tape; next(); }).on('error', fail);
+    next();
+  })));
+  for (const l of LEVELS) if (lines[l.id]) console.log(lines[l.id]);
+  if (has('--save')) {
+    const sorted = Object.fromEntries(LEVELS.filter((l) => tapes[l.id]).map((l) => [l.id, tapes[l.id]]));
+    writeFileSync(TAPES, `${JSON.stringify(sorted, null, 1)}\n`);
+    const out = Object.entries(sorted).map(([id, t]) => `  '${id}': { par: ${Math.round(t.seconds)}, trail: [${trail(LEVELS.find((l) => l.id === id)!, t)}] },`);
+    writeFileSync('src/levels/generated.ts', `/** Written by scripts/probe.ts --save: how long a careful run takes, and coins laid along the way it went (x, y, x, y...). */\nexport const GENERATED: Record<string, { par: number; trail: number[] }> = {\n${out.join('\n')}\n};\n`);
   }
-  return { sim, near, ink: strokes.reduce((a, s) => a + pathLength(s), 0), pieces: strokes.length };
-}
-const wobble = (ctrl: Pt[][], amount: number, rnd: () => number) =>
-  ctrl.map((s) => s.map((p) => ({ x: p.x + (rnd() - 0.5) * 2 * amount, y: p.y + (rnd() - 0.5) * 2 * amount })));
-
-/** Share of shaky-handed copies that still win without a scratch. */
-function sturdiness(level: Level, ctrl: Pt[][], tries = 12, amount = Number(args.find((a) => a.startsWith('--jitter='))?.split('=')[1] ?? 5)) {
-  const rnd = seededRandom(7);
-  let good = 0;
-  for (let i = 0; i < tries; i++) {
-    const { sim } = run(level, wobble(ctrl, amount, rnd));
-    if (sim.status === 'won' && sim.damage === 0) good++;
-  }
-  return good / tries;
-}
-function score(level: Level, ctrl: Pt[][]) {
-  const r = run(level, ctrl);
-  // Every stroke must land in one piece and be long enough to read as a hint.
-  if (r.pieces !== ctrl.length || r.ink < 45 * ctrl.length) return -2000;
-  // Hints teach better when they stay put; only the plank level is about loose ink.
-  if (level.id !== 'forest-2' && r.sim.loose.length) return -1500;
-  if (r.sim.status !== 'won') return -r.near - r.sim.damage * 150;
-  if (r.sim.damage > 0) return 50 - r.sim.damage * 50;
-  return 100 + 1000 * sturdiness(level, ctrl) - r.ink * 0.08;
-}
-
-for (const level of LEVELS) {
-  if (ids.length && !ids.includes(level.id)) continue;
-  let best = level.solution;
-  if (fix) {
-    const rnd = seededRandom(99);
-    let top = score(level, best);
-    for (const until = Date.now() + seconds * 1000; Date.now() < until;) {
-      const amount = [6, 15, 35, 70][Math.floor(rnd() * 4)];
-      let next = wobble(best, amount, rnd);
-      if (rnd() < 0.5) { const k = Math.floor(rnd() * best.length); next = best.map((s, j) => (j === k ? next[j] : s)); }
-      const sc = score(level, next);
-      if (sc > top) { top = sc; best = next; }
-    }
-    best = best.map((s) => s.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) })));
-  }
-  const idle = run(level, [], trace);
-  const r = run(level, best, trace);
-  const say = (s: Simulation) => `${s.status}${s.reason ? `(${s.reason})` : ''}`;
-  console.log(`${level.id.padEnd(10)} idle ${say(idle.sim).padEnd(14)} solved ${say(r.sim).padEnd(14)} dmg ${r.sim.damage.toFixed(2)} t ${r.sim.time.toFixed(1)} ink ${r.ink.toFixed(0)} pieces ${r.pieces}/${best.length} near ${r.near.toFixed(0)} sturdy ${sturdiness(level, best, 30).toFixed(2)}`);
-  if (fix) console.log(`  solution: ${JSON.stringify(best.map((s) => s.map((p) => [p.x, p.y])))}`);
-}
+} else if (workerData === 'probe') parentPort!.on('message', (id: string) => {
+  const level = LEVELS.find((l) => l.id === id)!, t = performance.now(), r = solve(level, { effort });
+  let line = `${level.id.padEnd(11)} ${level.name.padEnd(22)}`;
+  if (r.ok) {
+    const { sim, drawing, dry } = playTape(level, r.tape), again = playTape(level, r.tape, { draw: false }).sim;
+    line += `${sim.status} ${sim.time.toFixed(0)}s gems ${sim.gems.filter(Boolean).length}/${sim.gems.length} coins ${sim.coins.filter(Boolean).length}/${sim.coins.length} ink ${drawing.spent.toFixed(0)}${dry ? ` DRY ${dry}` : ''}${again.status === 'won' ? ' NO-DRAW-WIN' : ''}`;
+    if (has('--bare')) { const bare = solve({ ...level, lines: [], route: level.route.filter((p) => !level.gems.some((g) => g.x === p.x && g.y === p.y)) }, { effort: 2500, margin: 0 }); line += bare.ok ? ' BARE-WIN' : ` bare stops at ${bare.stage}`; }
+    if (has('--shaky')) { const s = solve(shaken(level), { effort, whole: false }); line += s.ok ? ' shaky ok' : ` SHAKY FAILS at ${s.stage} ${JSON.stringify(level.route[s.stage])} best ${s.best.x.toFixed(0)},${s.best.y.toFixed(0)} ${s.problem ?? ''} ${JSON.stringify(s.why)}`; }
+  } else line += `FAIL stage ${r.stage}/${level.route.length} -> ${JSON.stringify(level.route[r.stage])} best ${r.best.x.toFixed(0)},${r.best.y.toFixed(0)} t ${r.tape.seconds} ${r.problem ?? ''}`;
+  parentPort!.postMessage({ id, line: `${line} [${r.tried} in ${((performance.now() - t) / 1000).toFixed(1)}s] ${JSON.stringify(r.why)}`, tape: r.ok ? r.tape : undefined });
+});

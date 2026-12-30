@@ -1,6 +1,6 @@
 import { gradient, type Ctx } from '../render/bake';
 
-export type Icon = 'play' | 'pause' | 'pencil' | 'eraser' | 'undo' | 'reset' | 'stop' | 'home' | 'back' | 'next' | 'music' | 'sound' | 'gear' | 'egg' | 'calendar' | 'lock' | 'hint' | 'grid' | 'medal' | 'heart' | 'tick' | 'bin';
+export type Icon = 'play' | 'pause' | 'pencil' | 'eraser' | 'undo' | 'reset' | 'stop' | 'home' | 'back' | 'next' | 'music' | 'sound' | 'gear' | 'egg' | 'calendar' | 'lock' | 'hint' | 'grid' | 'medal' | 'heart' | 'tick' | 'bin' | 'left' | 'right' | 'hop' | 'zoom' | 'info' | 'clock' | 'flag';
 
 /** Icons are drawn in white on a 48 x 48 square centred on (0, 0). */
 export function paintIcon(c: Ctx, icon: Icon): void {
@@ -30,6 +30,12 @@ export function paintIcon(c: Ctx, icon: Icon): void {
     case 'medal': line(-10, -19, -3, -4); c.stroke(); line(10, -19, 3, -4); c.stroke(); dot(0, 7, 11); break;
     case 'heart': c.beginPath(); c.moveTo(0, 16); c.bezierCurveTo(-28, -4, -12, -24, 0, -9); c.bezierCurveTo(12, -24, 28, -4, 0, 16); c.fill(); break;
     case 'tick': line(-13, 1, -3, 11, 14, -10); c.lineWidth = 7; c.stroke(); break;
+    case 'left': case 'right': { const d = icon === 'left' ? -1 : 1; line(-5 * d, -15, 14 * d, 0, -5 * d, 15); c.closePath(); c.fill(); c.stroke(); c.lineWidth = 9; line(-17 * d, 0, -4 * d, 0); c.stroke(); break; }
+    case 'hop': line(-14, 0, 0, -16, 14, 0); c.closePath(); c.fill(); c.stroke(); c.lineWidth = 9; line(0, 0, 0, 6); c.stroke(); c.lineWidth = 5; line(-13, 18, 13, 18); c.stroke(); break;
+    case 'zoom': c.beginPath(); c.arc(-4, -4, 12, 0, Math.PI * 2); c.stroke(); c.lineWidth = 7; line(6, 6, 16, 16); c.stroke(); c.lineWidth = 4; line(-10, -4, 2, -4); c.stroke(); line(-4, -10, -4, 2); c.stroke(); break;
+    case 'info': dot(0, -14, 4.5); c.lineWidth = 8; line(0, -2, 0, 15); c.stroke(); break;
+    case 'clock': c.beginPath(); c.arc(0, 0, 15, 0, Math.PI * 2); c.stroke(); line(0, -8, 0, 0, 6, 4); c.stroke(); break;
+    case 'flag': line(-10, 18, -10, -17); c.stroke(); line(-10, -16, 15, -9, -10, 0); c.closePath(); c.fill(); break;
     case 'bin': c.fillRect(-15, -13, 30, 5); c.fillRect(-5, -18, 10, 5); line(-11, -5, 11, -5, 8, 17, -8, 17); c.closePath(); c.fill(); break;
   }
 }

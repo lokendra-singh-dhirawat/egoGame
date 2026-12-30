@@ -1,113 +1,55 @@
-import { Simulation } from '../physics/Simulation';
-import type { MaterialName } from '../physics/constants';
-import { drawSolution } from '../systems/Drawing';
 import { seededRandom } from '../utils/random';
-import type { Pt } from '../utils/geometry';
-import { block, FAR_LEFT as L, FAR_RIGHT as R, ground, makeLevel, peg, water, type LevelSpec } from './build';
-import type { Level, Theme } from './types';
+import { LevelMap } from './build';
+import type { Level, Mood, Theme } from './types';
 
-const SURFACE: Record<Theme, MaterialName> = { farm: 'grass', forest: 'grass', snow: 'snow', desert: 'sand', space: 'moon', volcano: 'grass' };
-const SOFT: Record<Theme, MaterialName> = { farm: 'hay', forest: 'hay', snow: 'snow', desert: 'hay', space: 'hay', volcano: 'hay' };
-const THEMES: Theme[] = ['desert', 'space', 'farm', 'snow', 'forest'];
+type Spot = { x: number; y: number };
+interface Kit { m: LevelMap; n: (lo: number, hi: number) => number; flip: () => boolean }
+/** Adds one stretch of road, starting and ending on safe, level ground. Returns where it ends. */
+export type Stretch = (k: Kit, at: Spot) => Spot;
 
-type Recipe = (n: (lo: number, hi: number) => number, top: MaterialName, soft: MaterialName) => LevelSpec;
-
-const slide: Recipe = (n, top) => {
-  const x = n(150, 230), y = n(250, 380), bank = n(540, 610), low = y + n(190, 270), nest = bank + n(100, 160);
-  return {
-    name: 'Cliffhanger', tip: 'Catch him early and let him slide.', egg: [x + n(60, 90), y - 140], nest: [nest, low],
-    solids: [ground([[L, y], [x, y]], top), ground([[bank, low], [R, low]], top)],
-    solution: [[[x - 4, y + 3], [(x + nest) / 2 - 20, y + (low - y) * 0.45], [nest - 74, low - 62]]],
-  };
+/** Every stretch can be crossed on its own, so any chain of them can be too. The tests play each one. */
+export const STRETCHES: Record<string, Stretch> = {
+  gap({ m, n }, { x, y }) { const w = n(380, 470), y2 = y + n(-90, 60), far = x + 200 + w; m.land([[x, y], [x + 200, y]]).bridge(x + 200, y, far, y2).arc(x + 200 + w / 2, Math.min(y, y2) - 50, 5, w - 120, 30).land([[far, y2], [far + 260, y2]]); return { x: far + 260, y: y2 }; },
+  hills({ m, n }, { x, y }) { const h = n(80, 150); m.land([[x, y], [x + 160, y], [x + 400, y - h], [x + 640, y], [x + 820, y]]).row(x + 200, y - 60, 4, 50, -h / 5).spikes(x + 690, x + 740, y); return { x: x + 820, y }; },
+  bees({ m, n, flip }, { x, y }) { m.land([[x, y], [x + 900, y]]).patrol('bee', x + 320, y - 230, 0, 190, n(30, 38) / 10).patrol('bee', x + 600, y - 230, 0, 190, n(30, 38) / 10, 0.5); if (flip()) m.box(x + 440, y - 50, x + 480, y, 'wood'); m.row(x + 380, y - 90, 4); return { x: x + 900, y }; },
+  garden({ m, n }, { x, y }) { m.land([[x, y], [x + 960, y]]).chomper(x + 340, y, 1.2, 1.8, n(0, 15) / 10).chomper(x + 660, y, 1.2, 1.8, n(0, 15) / 10).row(x + 420, y - 40, 4); return { x: x + 960, y }; },
+  ferry({ m, n }, { x, y }) { const w = n(260, 420); m.land([[x, y], [x + 200, y]]).mover(x + 290, y + 12, 150, w, 0, Math.max(5.5, Math.round(w / 5.6) / 10)).arc(x + 290 + w / 2, y - 60, 5, w, 40).land([[x + 380 + w, y], [x + 640 + w, y]]); return { x: x + 640 + w, y }; },
+  thorns({ m, n }, { x, y }) { const s = n(0, 10) / 10; m.land([[x, y], [x + 1000, y]]).popper('thorn', x + 300, y, 80, 1, 1.5, s).popper('thorn', x + 480, y, 80, 1, 1.5, s + 0.9).popper('thorn', x + 660, y, 80, 1, 1.5, s + 1.8).row(x + 340, y - 40, 3); return { x: x + 1000, y }; },
+  arrows({ m, n }, { x, y }) { m.land([[x, y], [x + 260, y], [x + 420, y - 80], [x + 900, y - 80]]).shooter(x + 560, y - 480, 90, n(17, 22) / 10).shooter(x + 700, y - 480, 90, n(17, 22) / 10, { first: 1.8 }).box(x + 520, y - 530, x + 740, y - 480, 'rock').row(x + 480, y - 120, 5); return { x: x + 900, y: y - 80 }; },
+  crumbles({ m, n }, { x, y }) { const k = n(3, 5); m.land([[x, y], [x + 200, y]]).crumble(x + 245, y, k).row(x + 245, y - 60, k, 90).land([[x + 200 + k * 90, y], [x + 460 + k * 90, y]]); return { x: x + 460 + k * 90, y }; },
+  swing({ m, n }, { x, y }) { m.land([[x, y], [x + 760, y]]).pendulum('vine', x + 380, y - 360, 300, 0.85, n(26, 32) / 10).row(x + 300, y - 40, 4); return { x: x + 760, y }; },
+  geyser({ m, n }, { x, y }) { const up = n(220, 300); m.land([[x, y], [x + 460, y]]).geyser(x + 380, y - up - 90, y, 2.6, 1.5).flat(x + 480, x + 960, y - up, 100).row(x + 540, y - up - 40, 5); return { x: x + 960, y: y - up }; },
+  slope({ m, n }, { x, y }) { const d = n(140, 240); m.land([[x, y], [x + 200, y], [x + 620, y + d], [x + 860, y + d]]).drop('rock', x + 420, y - 300, 24).row(x + 260, y - 20, 5, 60, Math.round((60 * d) / 420)); return { x: x + 860, y: y + d }; },
 };
-const bridge: Recipe = (n, top, soft) => {
-  const y = n(200, 290), a = n(300, 360), drop = n(130, 170), b = a + n(170, 250), low = y + drop, far = low + n(12, 30);
-  return {
-    name: 'Broken Road', tip: 'Something is missing here.', egg: [92, y - 10], nest: [b + 150, far + 40],
-    solids: [
-      ground([[L, y], [60, y], [a - 60, low - 8], [a, low]], top),
-      ground([[b, far], [b + 86, far], [b + 86, far + 40], [b + 214, far + 40], [b + 214, far], [R, far]], top), block(b + 275, far - 40, 70, 80, soft),
-    ],
-    hazards: [water(a, b, far + 180)],
-    solution: [[[a - 8, low + 1], [b + 12, far - 4]]],
-  };
-};
-const pipe: Recipe = (n, top) => {
-  const wall = n(100, 160), y = n(560, 660), nest = n(600, 720);
-  return {
-    name: 'Soft Landing', tip: 'Start steep, finish flat.', egg: [wall + 55, n(60, 120)], nest: [nest, y + 40],
-    solids: [
-      ground([[L, 40], [wall, 40]], 'rock'),
-      ground([[wall, y], [nest - 64, y], [nest - 64, y + 40], [nest + 64, y + 40], [nest + 64, y], [R, y]], top),
-      block(nest + 140, y - 40, 80, 80, SOFT.farm),
-    ],
-    solution: [[[wall + 4, y - 400], [wall + 65, y - 220], [wall + 170, y - 70], [wall + 300, y - 12]]],
-  };
-};
-const gale: Recipe = (n, top) => {
-  const low = n(520, 590), high = low - n(210, 280), b = n(600, 660);
-  return {
-    name: 'Second Wind', tip: 'The wind is on his side.', egg: [82, low - 40], nest: [b + 100, high + 40],
-    solids: [
-      ground([[L, low - 30], [50, low - 30], [130, low], [230, low]], top),
-      ground([[b, high], [b + 36, high], [b + 36, high + 40], [b + 164, high + 40], [b + 164, high], [R, high]], top), block(b + 225, high - 55, 70, 110, SOFT.farm),
-    ],
-    hazards: [water(230, b, 720)],
-    winds: [{ x: 120, y: 100, w: b - 120, h: 600, ax: 920, ay: 0 }],
-    solution: [[[215, low - 4], [(230 + b) / 2 - 10, (low + high) / 2 + 10], [b + 6, high - 10]]],
-  };
-};
-const stones: Recipe = (n, top) => {
-  const peg1 = n(280, 330), peg2 = n(430, 500), y = n(300, 360), nest = n(650, 740), low = n(620, 700);
-  return {
-    name: 'Peg Path', tip: 'Ink holds on to the pegs.', egg: [n(200, 240), y - 170], nest: [nest, low],
-    solids: [ground([[L, 730], [110, 730]], top), peg(peg1, y + 40), peg(peg2, y + 120), ground([[nest - 110, low], [R, low]], top)],
-    solution: [[[170, y - 20], [peg1, y + 25], [peg2, y + 103], [nest - 70, low - 75]]],
-  };
-};
-const RECIPES = [slide, bridge, pipe, gale, stones];
-
-/** Flips a level left to right. */
-export function mirror(l: Level): Level {
-  const f = (p: Pt): Pt => ({ x: 900 - p.x, y: p.y });
-  const poly = (pts: Pt[]) => pts.map(f).reverse();
-  return {
-    ...l, egg: f(l.egg), nest: f(l.nest),
-    solids: l.solids.map((s) => ({ ...s, outline: poly(s.outline), parts: s.parts.map(poly) })),
-    hazards: l.hazards.map((h) => ({ ...h, poly: poly(h.poly) })),
-    movers: l.movers.map((m) => ({ ...m, x: 900 - m.x, dx: -m.dx, angle: -m.angle })),
-    swings: l.swings.map((s) => ({ ...s, x: 900 - s.x, amp: -s.amp })),
-    fallers: l.fallers.map((s) => ({ ...s, x: 900 - s.x })),
-    winds: l.winds.map((w) => ({ ...w, x: 900 - w.x - w.w, ax: -w.ax })),
-    seesaws: l.seesaws.map((s) => ({ ...s, x: 900 - s.x, angle: -s.angle })),
-    solution: l.solution.map((s) => s.map(f)),
-  };
-}
-
-export function outcome(level: Level, strokes: Pt[][]): Simulation {
-  const sim = new Simulation(level, strokes);
-  while (sim.status === 'running') sim.step();
-  return sim;
-}
+const NAMES = ['Morning Roll', 'Shell We Go?', 'Sunny Side Up', 'The Long Way Home', 'Over Easy', 'Scramble!', 'Rise and Shine', 'Free Range', 'Hard to Beat', 'Egg on the Run'];
+const THEMES: Theme[] = ['desert', 'space', 'farm', 'snow', 'forest', 'garden', 'falls', 'haunted', 'volcano'];
+const MOODS: Mood[] = ['dawn', 'noon', 'dusk', 'night'];
 
 /** The player's own calendar day. */
-export const dayKey = (d = new Date()): string =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const dayKey = (d = new Date()): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-/** Builds the puzzle for a day, playing it first to be sure that it can be won and does not win itself. */
+export function chain(id: string, names: string[], rnd: () => number, theme: Theme, mood: Mood, title = NAMES[0]): Level {
+  const m = new LevelMap(id, title, 'A new road every day. Draw where it is broken.', { theme, mood, w: 0, h: 1700 });
+  const kit: Kit = { m, n: (lo, hi) => Math.round(lo + rnd() * (hi - lo)), flip: () => rnd() < 0.5 };
+  let at: Spot = { x: 300, y: 950 };
+  m.start(150, at.y).land([[0, at.y], [300, at.y]]);
+  names.forEach((name, i) => {
+    at = STRETCHES[name](kit, at);
+    m.via(at.x - 60, at.y - 24);
+    if (i % 2 === 0 && m.level.gems.length < 3) m.gem(at.x - 60, at.y - 110);
+    if (i < names.length - 1 && i % 2) m.check(at.x - 40, at.y);
+  });
+  m.land([[at.x, at.y], [at.x + 600, at.y]]).nest(at.x + 320, at.y);
+  m.level.w = at.x + 600;
+  return m.level;
+}
+
+/** The same road for everyone on a given day. */
 export function dailyLevel(day: string): Level {
-  const date = Number(day.replaceAll('-', ''));
-  const serial = Math.floor(Date.parse(`${day}T00:00:00Z`) / 864e5);
-  const theme = THEMES[serial % THEMES.length];
-  for (let attempt = 0; attempt < 200; attempt++) {
-    const rnd = seededRandom(date * 31 + attempt * 7919);
-    const recipe = RECIPES[Math.floor(rnd() * RECIPES.length)];
-    let level = makeLevel(`daily-${day}`, theme, recipe((lo, hi) => Math.round(lo + rnd() * (hi - lo)), SURFACE[theme], SOFT[theme]));
-    if (rnd() < 0.5) level = mirror(level);
-    const drawn = drawSolution(level).strokes;
-    if (drawn.length !== level.solution.length) continue;
-    const played = outcome(level, drawn);
-    if (played.status === 'won' && played.damage === 0 && outcome(level, []).status === 'lost') return level;
-  }
-  throw new Error(`No playable puzzle found for ${day}`);
+  const rnd = seededRandom(Number(day.replaceAll('-', '')) * 31), pick = <T>(list: T[]) => list[Math.floor(rnd() * list.length)];
+  const serial = Math.floor(Date.parse(`${day}T00:00:00Z`) / 864e5), pool = Object.keys(STRETCHES), names: string[] = ['gap'];
+  // Six different stretches; a second gap near the end keeps the pencil busy.
+  while (names.length < 6) { const s = pick(pool); if (!names.includes(s)) names.push(s); }
+  names.splice(4, 0, 'gap');
+  return chain(`daily-${day}`, names, rnd, THEMES[serial % THEMES.length], pick(MOODS), pick(NAMES));
 }

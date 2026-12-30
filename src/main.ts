@@ -3,10 +3,13 @@ import '@fontsource/baloo-2/latin-800.css';
 import Phaser from 'phaser';
 import './style.css';
 import { FONT, GAME_TITLE } from './config';
-import { platform } from './systems/platform';
-import { drawSolution } from './systems/Drawing';
+import { audio } from './audio/AudioEngine';
+import { connect, type Portal } from './platforms';
+import { connectYouTube } from './platforms/youtube';
+import { drawCurve } from './systems/Drawing';
+import { platform, usePlatform } from './systems/platform';
 import { loadSave } from './systems/save';
-import type { Level } from './levels/types';
+import { AboutScene } from './scenes/AboutScene';
 import { DailyScene } from './scenes/DailyScene';
 import { GameScene } from './scenes/GameScene';
 import { LevelsScene } from './scenes/LevelsScene';
@@ -18,6 +21,25 @@ import { pixelRatio } from './utils/view';
 
 async function start(): Promise<void> {
   document.title = GAME_TITLE;
+  let game: Phaser.Game | null = null;
+  const portal = import.meta.env.VITE_PORTAL as Portal | 'youtube' | undefined;
+  // The game stops outright while a portal has the screen: no movement, sound, drawing or touch gets through.
+  // An advert and a pause may overlap, so the holds are counted.
+  let holds = 0;
+  const still = () => {
+    if (!game?.isRunning) return;
+    const on = holds > 0;
+    game.input.enabled = !on;
+    if (game.input.keyboard) game.input.keyboard.enabled = !on;
+    if (on) { game.events.emit('held'); game.loop.sleep(); return; }
+    // Fingers may have lifted unseen.
+    for (const p of game.input.pointers) p.reset();
+    game.loop.wake();
+  };
+  const quiet = { hold: () => { if (holds++ === 0) { audio.hush(true); still(); } }, release: () => { if (holds > 0 && --holds === 0) { audio.hush(false); still(); } } };
+  // The comparison is settled when building, so each portal's code is only in its own build.
+  if (import.meta.env.VITE_PORTAL === 'youtube') usePlatform(await connectYouTube({ quiet, mute: (on) => audio.mute(on) }));
+  else if (portal) usePlatform(await connect(portal as Portal, { quiet, gameId: import.meta.env.VITE_PORTAL_GAME_ID }));
   loadSave();
   // Text is drawn to a canvas, so the font has to be there first; a slow font must not hold up the game.
   await Promise.race([
@@ -27,16 +49,16 @@ async function start(): Promise<void> {
 
   const size = () => ({ w: Math.max(1, window.innerWidth), h: Math.max(1, window.innerHeight), r: pixelRatio() });
   const s = size();
-  const game = new Phaser.Game({
+  game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
     backgroundColor: '#5ec8f2',
     scale: { mode: Phaser.Scale.NONE, width: Math.round(s.w * s.r), height: Math.round(s.h * s.r), zoom: 1 / s.r },
     render: { antialias: true, powerPreference: 'high-performance' },
-    input: { activePointers: 2 },
+    input: { activePointers: 4 },
     audio: { noAudio: true },
     banner: false,
-    scene: [MenuScene, WorldsScene, LevelsScene, GameScene, DailyScene, SkinsScene, SettingsScene],
+    scene: [MenuScene, WorldsScene, LevelsScene, GameScene, DailyScene, SkinsScene, SettingsScene, AboutScene],
   });
 
   let timer = 0;
@@ -44,15 +66,29 @@ async function start(): Promise<void> {
     clearTimeout(timer);
     timer = window.setTimeout(() => {
       const { w, h, r } = size();
-      if (Math.round(w * r) === game.scale.width && Math.round(h * r) === game.scale.height) return;
-      game.scale.setZoom(1 / r);
+      if (!game || !window.innerWidth || !window.innerHeight || (Math.round(w * r) === game.scale.width && Math.round(h * r) === game.scale.height)) return;
+      // Phaser leaves the canvas's own size alone when the zoom is 1, and `setZoom` would lay everything out twice.
+      game.scale.zoom = 1 / r;
+      Object.assign(game.canvas.style, { width: `${w}px`, height: `${h}px` });
       game.scale.resize(Math.round(w * r), Math.round(h * r));
     }, 120);
   };
   window.addEventListener('resize', refit);
   window.addEventListener('orientationchange', refit);
-  game.events.once('ready', () => { document.getElementById('loading')?.remove(); platform.ready(); });
-  if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') Object.assign(window, { __game: game, __solution: (l: Level) => drawSolution(l).strokes });
+  const made = game;
+  made.events.once('ready', () => {
+    // Only once the first screen is up and has faded in can anything be pressed.
+    const look = () => {
+      const [front] = made.scene.getScenes(true);
+      if (!front || front.cameras.main.fadeEffect.isRunning) return;
+      made.events.off('postrender', look);
+      document.getElementById('loading')?.remove();
+      platform.ready();
+      if (holds) still();
+    };
+    made.events.on('postrender', look);
+  });
+  if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') Object.assign(window, { __game: game, __draw: drawCurve });
 }
 
 void start();

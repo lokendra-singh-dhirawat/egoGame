@@ -5,9 +5,9 @@ import { save, type Mode } from './save';
 export type ListMode = Exclude<Mode, 'daily'>;
 
 export const MODE_INFO: Record<ListMode, { name: string; blurb: string }> = {
-  classic: { name: 'Classic', blurb: 'Guide the egg home. Use less ink for more stars.' },
-  challenge: { name: 'Challenge', blurb: 'Very little ink, and only three tries.' },
-  perfect: { name: 'Perfect Save', blurb: 'One crack and it is over.' },
+  classic: { name: 'Classic', blurb: 'Roll the egg home. Find the gems and be quick for more stars.' },
+  challenge: { name: 'Challenge', blurb: 'Very little ink, and only three eggs.' },
+  perfect: { name: 'Perfect Save', blurb: 'One crack and it is back to the start.' },
 };
 
 /** While developing, http://localhost:5173/?all opens every level. The published game has no such door. */

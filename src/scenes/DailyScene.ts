@@ -26,7 +26,7 @@ export class DailyScene extends BaseScene {
     const level = dailyLevel(this.day), result = save.daily[this.day];
     audio.playMusic('menu');
     addBackdrop(this, this.view, level.theme);
-    title(this, w / 2, 74, 'Daily Puzzle', 64);
+    title(this, w / 2, 74, 'Daily Road', 64);
     new Button(this, 74, 74, { icon: 'back', tone: 'yellow' }, () => this.go('Menu'));
 
     const y = h / 2 + 50;
@@ -39,7 +39,7 @@ export class DailyScene extends BaseScene {
       label(this, x, y - 36, d.toLocaleDateString('en', { weekday: 'short' }), 23, i === 6 ? '#ef6f94' : '#9a7f8f');
     }
     const run = streak(save.daily, now);
-    label(this, w / 2, y + 18, run > 1 ? `${run} days in a row!` : result ? 'Come back tomorrow to start a streak.' : 'One new puzzle, every day.', 30, DARK);
+    label(this, w / 2, y + 18, run > 1 ? `${run} days in a row!` : result ? 'Come back tomorrow to start a streak.' : 'One new road, every day.', 30, DARK);
     if (result) label(this, w / 2, y + 62, `Your best: ${result.score.toLocaleString('en')} points, ${result.stars} ${result.stars === 1 ? 'star' : 'stars'}`, 27, '#7a5fe0');
     new Button(this, w / 2, y + 142, { icon: 'play', text: result ? 'Play again' : 'Play', tone: 'green', w: 400, h: 116 }, () => this.go('Game', { mode: 'daily', day: this.day })).pulse();
     this.countdown = label(this, w / 2, y + 232, '', 25, '#9a7f8f');
@@ -50,7 +50,7 @@ export class DailyScene extends BaseScene {
     const now = new Date();
     if (dayKey(now) !== this.day) { this.scene.restart(this.args); return; }
     const left = Math.floor((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime()) / 1000);
-    const text = `Next puzzle in ${[left / 3600, (left / 60) % 60, left % 60].map((n) => String(Math.floor(n)).padStart(2, '0')).join(':')}`;
+    const text = `Next road in ${[left / 3600, (left / 60) % 60, left % 60].map((n) => String(Math.floor(n)).padStart(2, '0')).join(':')}`;
     if (this.countdown.text !== text) this.countdown.setText(text);
   }
 }

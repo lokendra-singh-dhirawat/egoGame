@@ -1,6 +1,8 @@
 node_modules/
 dist/
-dist-e2e/
+dist-e2e*/
+dist-youtube*/
+save-the-egg-youtube.zip
 *.log
 .DS_Store
 .env*

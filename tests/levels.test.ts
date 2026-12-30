@@ -1,42 +1,50 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { inkPlan, LEVELS, WORLDS } from '../src/levels';
-import { outcome } from '../src/levels/daily';
-import { Drawing, playThrough } from '../src/systems/Drawing';
-import { seededRandom } from '../src/utils/random';
+import { LEVELS, WORLDS } from '../src/levels';
+import { EGG_R } from '../src/physics/constants';
+import { Simulation } from '../src/physics/Simulation';
+import { playTape, type Tape } from '../src/systems/replay';
+import { timeLimit } from '../src/systems/scoring';
+import { boxOf, distToPoly, pointInPoly } from '../src/utils/geometry';
 
-it('has four worlds of ten levels, each with its own id and layout', () => {
-  expect(WORLDS.map((w) => w.levels.length)).toEqual([10, 10, 10, 10]);
-  expect(new Set(LEVELS.map((l) => l.id)).size).toBe(40);
-  expect(new Set(LEVELS.map((l) => JSON.stringify([l.egg, l.nest, l.solids]))).size).toBe(40);
+const tapes: Record<string, Tape> = JSON.parse(readFileSync('tests/tapes.json', 'utf8'));
+
+it('keeps the four worlds of ten, in order, under the ids that saved games use', () => {
+  expect(WORLDS.map((w) => w.theme)).toEqual(['farm', 'volcano', 'forest', 'snow']);
+  expect(LEVELS.map((l) => l.id)).toEqual(['farm', 'volcano', 'forest', 'snow'].flatMap((w) => Array.from({ length: 10 }, (_, i) => `${w}-${i + 1}`)));
+});
+it('gives every level its own name, map and look', () => {
+  expect(new Set(LEVELS.map((l) => l.name)).size).toBe(40);
+  expect(new Set(LEVELS.map((l) => JSON.stringify(l.solids.map((s) => s.outline)))).size).toBe(40);
+  for (let i = 1; i < 40; i++) expect(`${LEVELS[i].theme} ${LEVELS[i].mood}`).not.toBe(`${LEVELS[i - 1].theme} ${LEVELS[i - 1].mood}`);
 });
 
 describe.each(LEVELS.map((l) => [l.id, l] as const))('%s', (id, level) => {
-  it('cannot be won without drawing', () => expect(outcome(level, []).status).toBe('lost'));
-
-  it('can be won unharmed with the hint drawing, within the tightest ink limit', () => {
-    const plan = inkPlan(level), { sim, drawing: d } = playThrough(level, level.solution, plan.tight);
-    expect(d.strokes.length).toBe(level.solution.length);
-    if (id !== 'forest-2') expect(d.anchored().every(Boolean)).toBe(true);
-    expect(d.used).toBeLessThanOrEqual(plan.three);
-    expect(plan.three).toBeLessThan(plan.two);
-    expect(plan.two).toBeLessThan(plan.budget);
-    expect([sim.status, sim.damage]).toEqual(['won', 0]);
+  const tape = tapes[id];
+  it('is a large map with three gems, a flag and something to draw', () => {
+    expect(level.w * level.h).toBeGreaterThan(5 * 900 * 800); expect(level.gems).toHaveLength(3); expect(level.checkpoints.length).toBeGreaterThan(0); expect(level.lines.length).toBeGreaterThan(0);
   });
-
-  it('forgives a shaky hand', () => {
-    const rnd = seededRandom(11), wobble = (v: number) => v + (rnd() - 0.5) * 8;
-    let wins = 0;
-    for (let i = 0; i < 20; i++) {
-      const shaky = level.solution.map((s) => s.map((p) => ({ x: wobble(p.x), y: wobble(p.y) })));
-      if (playThrough(level, shaky).sim.status === 'won') wins++;
-    }
-    expect(wins).toBeGreaterThanOrEqual(12);
+  it('has every find in the open and the egg, flags and nest on firm ground', () => {
+    for (const p of [level.egg, ...level.coins, ...level.gems, ...level.bottles, ...level.keys]) { expect(level.solids.some((s) => s.parts.some((q) => pointInPoly(p, q)))).toBe(false); expect(p.x > 0 && p.x < level.w && p.y < level.h).toBe(true); }
+    for (const p of [{ x: level.egg.x, y: level.egg.y + EGG_R }, ...level.checkpoints, level.nest]) expect(Math.min(...level.solids.filter((s) => { const b = boxOf(s.outline, 10); return p.x > b.x1 && p.x < b.x2; }).flatMap((s) => s.parts.map((q) => distToPoly(p, q))))).toBeLessThan(4);
   });
-
-  it('plays out the same way every time', () => {
-    const a = playThrough(level).sim, b = playThrough(level).sim;
-    expect([b.time, b.egg.position.x, b.egg.position.y]).toEqual([a.time, a.egg.position.x, a.egg.position.y]);
+  it('can be won with the buttons and the pencil, with all three gems, inside the time and the ink', () => {
+    const { sim, dry } = playTape(level, tape);
+    expect(sim.status).toBe('won'); expect(sim.gems).toEqual([true, true, true]); expect(dry).toBe(0); expect(sim.deaths).toBe(0); expect(sim.time).toBeLessThan(timeLimit(level));
   });
-
-  it('keeps ink away from the egg', () => expect(new Drawing(level, 100).blocked(level.egg)).toBe(true));
+  it('has a plate close by, on the same stretch, for every gate that shuts again', () => {
+    for (const d of level.doors.filter((o) => o.by === 'plate')) expect(level.plates.some((p) => p.link === d.link && Math.abs(p.x - d.x) < 450 && Math.abs(p.y - (d.y + d.h / 2)) < 150)).toBe(true);
+  });
+  it('is lost by the same run without the drawing', () => expect(playTape(level, tape, { draw: false }).sim.status).not.toBe('won'));
+  it('never brings the egg back into danger: the start and every flag are safe to wait at', () => {
+    [-1, ...level.checkpoints.keys()].forEach((flag) => {
+      for (const wait of [0, 1.3, 2.9, 4.7]) {
+        const s = new Simulation(level); s.checkpoint = flag; s.margin = 0;
+        s.time = wait; s.respawn();
+        for (let i = 0; i < 6 * 120 && s.status === 'running'; i++) s.step();
+        expect(`flag ${flag} after ${wait} s: ${s.status} ${s.reason ?? ''}`).toBe(`flag ${flag} after ${wait} s: running `);
+      }
+    });
+  });
+  it('plays out the same way every time', () => { const [a, b] = [playTape(level, tape).sim, playTape(level, tape).sim]; expect(a.time).toBe(b.time); expect(a.egg.position).toEqual(b.egg.position); });
 });

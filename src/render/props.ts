@@ -38,76 +38,69 @@ export function paintNestFront(c: Ctx): void {
   ellipse(c, mid, y - 12, 5, 5, '#d4506b');
 }
 
-export function paintPlatform(c: Ctx, w: number, h: number, mat: MaterialName, deadly: boolean): void {
+export function paintPlatform(c: Ctx, w: number, h: number, mat: MaterialName): void {
   const p = 14;
-  if (deadly) {
-    c.fillStyle = '#e8ecf6';
-    for (let x = p; x < p + w - 4; x += 14) { c.beginPath(); c.moveTo(x, p + h - 4); c.lineTo(x + 7, p + h + 12); c.lineTo(x + 14, p + h - 4); c.fill(); }
-    c.fillStyle = gradient(c, p, p + h, '#8791a8', '#566079');
-    roundRect(c, p, p, w, h - 2, 8); c.fill(); c.strokeStyle = '#3f475e'; c.lineWidth = 3; c.stroke();
-    const mx = p + w / 2, my = p + h * 0.5;
-    for (const s of [-1, 1]) {
-      ellipse(c, mx + s * 14, my, 8, 9, '#fff'); ellipse(c, mx + s * 12, my + 2, 4, 4.5, '#3f2436');
-      c.strokeStyle = '#3f475e'; c.lineWidth = 5; c.beginPath(); c.moveTo(mx + s * 24, my - 15); c.lineTo(mx + s * 7, my - 8); c.stroke();
-    }
-    c.lineWidth = 4; c.beginPath(); c.arc(mx, my + 28, 9, Math.PI * 1.1, Math.PI * 1.9); c.stroke();
-    return;
-  }
-  const [a, b, edge] = mat === 'ice' ? ['#e4fbff', '#87c9ee', '#5a9fce'] : ['#ffd166', '#ef9f45', '#b66a2c'];
+  const [a, b, edge] = mat === 'ice' ? ['#e4fbff', '#87c9ee', '#5a9fce'] : mat === 'metal' ? ['#c3cce0', '#7d89a8', '#4a546e'] : mat === 'cloud' ? ['#ffffff', '#c9def5', '#8fb2da'] : ['#ffd166', '#ef9f45', '#b66a2c'];
   c.fillStyle = gradient(c, p, p + h, a, b); roundRect(c, p, p, w, h, Math.min(8, w / 3)); c.fill();
   if (w > 40) { c.fillStyle = 'rgba(255,255,255,.45)'; c.fillRect(p + 6, p + 3, w - 12, 3); for (const x of [p + 12, p + w - 12]) ellipse(c, x, p + h / 2 + 1, 4, 4, edge); }
   c.strokeStyle = edge; c.lineWidth = 3; roundRect(c, p, p, w, h, Math.min(8, w / 3)); c.stroke();
 }
 
-export function paintSack(c: Ctx, r: number): void {
-  const m = r + 14;
-  ellipse(c, m, m + 2, r, r, gradient(c, m - r, m + r, '#f7e6c4', '#cfae7c'));
-  c.beginPath(); c.moveTo(m - 13, m - r - 9); c.lineTo(m + 13, m - r - 9); c.lineTo(m + 7, m - r + 6); c.lineTo(m - 7, m - r + 6); c.fillStyle = '#e8cd9c'; c.fill();
-  c.strokeStyle = '#c4574f'; c.lineWidth = 5; c.beginPath(); c.moveTo(m - 9, m - r + 5); c.lineTo(m + 9, m - r + 5); c.stroke();
-  c.strokeStyle = '#a9834f'; c.lineWidth = 3; c.beginPath(); c.arc(m, m + 2, r - 1, 0, Math.PI * 2); c.stroke();
-  c.setLineDash([5, 5]); c.strokeRect(m - 12, m - 4, 24, 20); c.setLineDash([]);
-}
-
-export function paintRock(c: Ctx, r: number): void {
-  const m = r + 6, big = r >= 40;
-  ellipse(c, m, m, r, r, gradient(c, m - r, m + r, big ? '#ffffff' : '#b1b9ca', big ? '#a9c1e8' : '#687189'));
-  c.strokeStyle = big ? '#7f9bcf' : '#4c5570'; c.lineWidth = 3; c.beginPath(); c.arc(m, m, r - 1, 0, Math.PI * 2); c.stroke();
-  for (const [dx, dy, k] of [[-0.35, -0.3, 0.2], [0.3, 0.1, 0.16], [-0.1, 0.45, 0.13]]) ellipse(c, m + dx * r, m + dy * r, k * r, k * r * 0.7, big ? 'rgba(120,150,210,.3)' : 'rgba(40,45,70,.25)');
-}
-
-export function paintBranch(c: Ctx, w: number): void {
-  c.fillStyle = gradient(c, 8, 28, '#a87650', '#6b4632'); roundRect(c, 8, 8, w, 20, 9); c.fill(); c.strokeStyle = '#4b3026'; c.lineWidth = 3; c.stroke();
-  for (const [k, s] of [[0.2, -1], [0.55, -1], [0.8, 1]]) ellipse(c, 8 + w * k, 18 + s * 9, 12, 6, '#62b46a', s * 0.6);
-  ellipse(c, 14, 18, 4, 7, '#dcb587');
-}
-
-export function paintBricks(c: Ctx, w: number, h: number): void {
-  c.save(); roundRect(c, 4, 4, w, h, 4); c.clip();
-  c.fillStyle = '#7d4038'; c.fillRect(4, 4, w, h);
-  for (let y = 4, row = 0; y < h + 4; y += 16, row++) for (let x = 4 - (row % 2) * 13; x < w + 4; x += 26) { c.fillStyle = (row + Math.round(x)) % 3 ? '#e08763' : '#ee9c74'; c.fillRect(x + 1.5, y + 1.5, 23, 13); }
-  c.restore();
-  // Cracks hint that a good bang would bring it down.
-  c.strokeStyle = '#5c2c2a'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(4 + w * 0.3, 4); c.lineTo(4 + w * 0.6, 4 + h * 0.22); c.lineTo(4 + w * 0.35, 4 + h * 0.45); c.lineTo(4 + w * 0.7, 4 + h * 0.7); c.stroke();
-  c.lineWidth = 3; roundRect(c, 4, 4, w, h, 4); c.stroke();
-}
-
-export const TNT_PIC = 76;
-export function paintTnt(c: Ctx): void {
-  c.strokeStyle = '#e8d9b8'; c.lineWidth = 4; c.beginPath(); c.moveTo(38, 18); c.quadraticCurveTo(40, 6, 52, 8); c.stroke();
-  c.fillStyle = gradient(c, 16, 60, '#ff7a6b', '#d23c45'); roundRect(c, 16, 16, 44, 44, 7); c.fill(); c.strokeStyle = '#7c1f33'; c.lineWidth = 3; c.stroke();
-  c.fillStyle = '#fff3dc'; c.fillRect(17.5, 28, 41, 19);
-  c.fillStyle = '#7c1f33'; c.font = '800 17px "Baloo 2", sans-serif'; c.textAlign = 'center'; c.fillText('TNT', 38, 43.5);
-}
-
 export const KEY_PIC = 84;
-export function paintKey(c: Ctx, label?: string): void {
+export function paintKey(c: Ctx, tint: string): void {
   const glow = c.createRadialGradient(42, 42, 8, 42, 42, 40);
   glow.addColorStop(0, 'rgba(255,240,160,.9)'); glow.addColorStop(1, 'rgba(255,240,160,0)'); c.fillStyle = glow; c.fillRect(0, 0, 84, 84);
-  if (label) {
-    ellipse(c, 42, 42, 27, 27, '#8a5a1c'); ellipse(c, 42, 41, 23, 23, gradient(c, 18, 64, '#ffe98f', '#ffb52e'));
-    c.fillStyle = '#5c3413'; c.font = '800 32px "Baloo 2", sans-serif'; c.textAlign = 'center'; c.fillText(label, 42, 52);
-    return;
-  }
   const draw = (colour: string, width: number) => { c.strokeStyle = colour; c.lineWidth = width; c.beginPath(); c.arc(42, 28, 10, 0, Math.PI * 2); c.moveTo(42, 38); c.lineTo(42, 66); c.moveTo(42, 64); c.lineTo(52, 64); c.moveTo(42, 54); c.lineTo(50, 54); c.stroke(); };
-  draw('#8a5a1c', 12); draw('#ffd24a', 6.5);
+  draw('#8a5a1c', 12); draw(tint, 6.5);
+}
+
+/** Doors, keys and floor plates that belong together share a colour. */
+export const LINKS = ['#ffd24a', '#6fd3ff', '#ff8fb0', '#9be86a', '#c9a2ff'];
+
+export const COIN_PIC = 40;
+export function paintCoin(c: Ctx): void {
+  ellipse(c, 20, 21, 16, 16, '#a8651a'); ellipse(c, 20, 20, 16, 16, '#ffb52e'); ellipse(c, 20, 20, 12.5, 12.5, gradient(c, 6, 34, '#fff0a0', '#ffc940'));
+  c.beginPath(); c.ellipse(20, 21, 5, 6, 0, 0, Math.PI); c.ellipse(20, 21, 5, 8.5, 0, Math.PI, Math.PI * 2); c.fillStyle = '#e08f1f'; c.fill();
+  ellipse(c, 14, 13, 3.5, 2.2, 'rgba(255,255,255,.9)', -0.7);
+}
+export const GEM_PIC = 90;
+export function paintGem(c: Ctx): void {
+  const glow = c.createRadialGradient(45, 45, 8, 45, 45, 44);
+  glow.addColorStop(0, 'rgba(255,170,220,.85)'); glow.addColorStop(1, 'rgba(255,170,220,0)'); c.fillStyle = glow; c.fillRect(0, 0, 90, 90);
+  const poly = (col: string, ...p: number[]) => { c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.closePath(); c.fillStyle = col; c.fill(); };
+  poly('#ff5fa2', 27, 27, 63, 27, 73, 42, 45, 71, 17, 42); poly('#ffa3cb', 27, 27, 36, 42, 17, 42); poly('#ffd3e6', 27, 27, 45, 27, 36, 42); poly('#ff8abb', 45, 27, 63, 27, 54, 42, 36, 42); poly('#e33d86', 54, 42, 73, 42, 45, 71); poly('#ff74ae', 36, 42, 54, 42, 45, 71);
+  c.beginPath(); for (const [x, y] of [[27, 27], [63, 27], [73, 42], [45, 71], [17, 42]]) c.lineTo(x, y); c.closePath(); c.strokeStyle = '#7d1f57'; c.lineWidth = 3.5; c.stroke();
+}
+export const BOTTLE_PIC = 70;
+export function paintBottle(c: Ctx): void {
+  const glow = c.createRadialGradient(35, 38, 6, 35, 38, 34);
+  glow.addColorStop(0, 'rgba(190,170,255,.8)'); glow.addColorStop(1, 'rgba(190,170,255,0)'); c.fillStyle = glow; c.fillRect(0, 0, 70, 70);
+  roundRect(c, 27, 12, 16, 12, 3); c.fillStyle = '#b57a4b'; c.fill(); c.strokeStyle = '#4a2f6b'; c.lineWidth = 3; c.stroke();
+  c.beginPath(); c.moveTo(29, 23); c.lineTo(41, 23); c.lineTo(41, 29); c.quadraticCurveTo(56, 34, 55, 50); c.quadraticCurveTo(54, 60, 35, 60); c.quadraticCurveTo(16, 60, 15, 50); c.quadraticCurveTo(14, 34, 29, 29); c.closePath(); c.fillStyle = '#e8e2ff'; c.fill();
+  c.save(); c.clip(); c.fillStyle = gradient(c, 38, 60, '#8a74f0', '#5a42c4'); c.fillRect(10, 38, 50, 26); c.restore(); c.stroke(); ellipse(c, 23, 42, 3, 7, 'rgba(255,255,255,.75)', 0.3);
+}
+/** (w + 20) x 44, standing on its underside. */
+export function paintSpring(c: Ctx, w: number): void {
+  const m = w / 2 + 10; c.fillStyle = gradient(c, 20, 44, '#f6e8cf', '#cdb18c'); roundRect(c, m - 16, 20, 32, 24, 7); c.fill(); c.strokeStyle = '#6d3a3a'; c.lineWidth = 3; c.stroke();
+  c.beginPath(); c.moveTo(10, 30); c.quadraticCurveTo(12, 4, m, 4); c.quadraticCurveTo(w + 8, 4, w + 10, 30); c.quadraticCurveTo(m, 38, 10, 30); c.closePath(); c.fillStyle = gradient(c, 4, 36, '#ff9a5c', '#e2502f'); c.fill(); c.stroke();
+  for (const [k, r] of [[0.22, 5], [0.5, 7], [0.78, 5]]) ellipse(c, 10 + w * k, 18, r * 1.3, r * 0.8, '#fff3dc');
+}
+export function paintDoor(c: Ctx, w: number, h: number, tint: string, by: 'plate' | 'key' | 'clock'): void {
+  roundRect(c, 3, 3, w, h, 6); c.fillStyle = gradient(c, 0, h, '#9aa6c2', '#59637f'); c.fill(); c.strokeStyle = '#33283c'; c.lineWidth = 4; c.stroke();
+  c.fillStyle = 'rgba(255,255,255,.28)'; c.fillRect(8, 8, 5, h - 12);
+  for (let y = 30; y < h - 10; y += 46) { ellipse(c, 3 + w / 2, y, 8, 8, '#33283c'); ellipse(c, 3 + w / 2, y, 5.5, 5.5, tint); }
+  if (by === 'key') { const y = 3 + h / 2; ellipse(c, 3 + w / 2, y, 15, 17, tint); c.strokeStyle = '#33283c'; c.lineWidth = 3; c.beginPath(); c.ellipse(3 + w / 2, y, 15, 17, 0, 0, 7); c.stroke(); ellipse(c, 3 + w / 2, y - 3, 4.5, 4.5, '#33283c'); c.fillStyle = '#33283c'; c.fillRect(w / 2 + 0.5, y, 5, 10); }
+}
+export function paintCrate(c: Ctx, w: number, h: number): void {
+  roundRect(c, 3, 3, w, h, 6); c.fillStyle = gradient(c, 0, h, '#dba568', '#a86e40'); c.fill(); c.strokeStyle = '#6d4028'; c.lineWidth = 4; c.stroke();
+  c.lineWidth = 7; c.strokeStyle = '#8f5a36'; c.beginPath(); c.moveTo(12, 12); c.lineTo(w - 6, h - 6); c.moveTo(w - 6, 12); c.lineTo(12, h - 6); c.stroke();
+  c.lineWidth = 6; c.strokeStyle = '#e8bc83'; c.strokeRect(9, 9, w - 12, h - 12);
+}
+export function paintCrumble(c: Ctx, w: number, h: number): void {
+  roundRect(c, 3, 3, w, h, 6); c.fillStyle = gradient(c, 0, h, '#d9c3a4', '#a08468'); c.fill(); c.strokeStyle = '#6a5243'; c.lineWidth = 3; c.stroke();
+  c.lineWidth = 2.5; c.beginPath(); c.moveTo(w * 0.28, 4); c.lineTo(w * 0.36, h * 0.5); c.lineTo(w * 0.27, h + 2); c.moveTo(w * 0.66, 4); c.lineTo(w * 0.6, h * 0.55); c.lineTo(w * 0.72, h + 2); c.moveTo(w * 0.36, h * 0.5); c.lineTo(w * 0.6, h * 0.55); c.stroke();
+}
+export function paintSign(c: Ctx, w: number): void {
+  c.fillStyle = '#7d4a2d'; c.fillRect(w / 2 - 2, 40, 12, 66); c.fillStyle = '#a8693f'; c.fillRect(w / 2, 40, 6, 66);
+  roundRect(c, 5, 5, w, 46, 10); c.fillStyle = gradient(c, 4, 52, '#ffe2ae', '#dda762'); c.fill(); c.strokeStyle = '#7d4a2d'; c.lineWidth = 4; c.stroke();
 }

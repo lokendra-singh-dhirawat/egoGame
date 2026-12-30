@@ -1,111 +1,68 @@
-import { block, ceiling, FAR_LEFT as L, FAR_RIGHT as R, ground, makeLevel, mover, peg, spikes, water, type LevelSpec } from './build';
+import { build } from './build';
 
-/** A hillside that flattens out smoothly. */
-const bowl = (x1: number, y1: number, x2: number, y2: number): [number, number][] =>
-  Array.from({ length: 13 }, (_, i) => [x1 + ((x2 - x1) * i) / 12, y2 - (y2 - y1) * (1 - i / 12) ** 2]);
+/** Frozen Mountains: ice, storms and the machines in the glacier. Lasers, lightning, moving launchers and long mixed runs. */
+export const snow = build('snow', [
+  ['First Frost', 'Ice is slippery. Brake early, and watch the icicles.', { theme: 'snow', w: 4800, h: 1500 }, (m) => m
+    .start(150, 700).land([[0, 700], [500, 700]]).land([[500, 700], [900, 860], [1500, 860]], 'ice').sign(400, 700, 'Slippery!').drop('icicle', 1100, 500, 24).drop('icicle', 1320, 500, 24).via(1200, 836).land([[1500, 860], [1800, 860]]).check(1600, 860)
+    .bridge(1800, 860, 2180, 760).land([[2180, 760], [2400, 760]]).land([[2400, 760], [2700, 760], [2860, 660], [3000, 660]], 'ice').via(2240, 736).gem(2600, 640).spikes(2560, 2610, 760).via(2940, 636)
+    .mover(3110, 672, 150, 330, 60, 5, 0, 'ice').land([[3540, 740], [3900, 740]]).via(3600, 716).check(3660, 740).gem(3270, 610).via(3840, 716).land([[3900, 740], [4200, 900], [4400, 900]], 'ice').land([[4400, 900], [4800, 900]])
+    .flat(4080, 4200, 660, 40).line([3890, 732], [4087, 666]).gem(4140, 620).nest(4600, 900)],
 
-const specs: LevelSpec[] = [
-  {
-    name: 'Curtain Call', tip: 'Ink slides off ice. Hang a curtain from the rock instead.',
-    egg: [90, 52], nest: [560, 530],
-    solids: [
-      ground([[L, 160], [60, 70], [230, 310], [310, 395], [390, 440], [440, 446], [488, 432], [488, 530], [624, 530], [624, 500], [720, 515]], 'ice'),
-      ceiling([[590, 330], [760, 330]], 'rock'),
-    ],
-    solution: [[[606, 325], [606, 390], [600, 440]]],
-  },
-  {
-    name: 'Quarter Pipe', tip: 'A long fall needs a steep start and a gentle finish.',
-    egg: [175, 70], nest: [700, 700],
-    solids: [
-      ground([[L, 40], [120, 40]], 'rock'),
-      ground([[120, 660], [636, 660], [636, 700], [764, 700], [764, 660], [R, 660]], 'ice'), block(830, 620, 80, 80, 'snow'),
-    ],
-    solution: [[[124, 260], [185, 440], [290, 590], [420, 648]]],
-  },
-  {
-    name: 'Rock the Cradle', tip: 'A rock is heading for the nest. Send it somewhere else.',
-    egg: [82, 320], nest: [600, 560],
-    solids: [
-      ground([[L, 330], [50, 330], [300, 450], [536, 520], [536, 560], [664, 560], [664, 520], [700, 520]], 'snow'),
-      peg(520, 330),
-    ],
-    fallers: [{ x: 600, y: 90, r: 34, at: 0.2, kind: 'rock' }],
-    solution: [[[530, 326], [620, 360], [730, 410]]],
-  },
-  {
-    name: 'Tipping Point', tip: 'The smallest nudge decides which way he goes.',
-    egg: [414, 170], nest: [740, 600],
-    solids: [
-      ground([[150, 560], [420, 340], [470, 340], [620, 520], [676, 560], [676, 600], [804, 600], [804, 560], [R, 560]], 'ice'), ground([[L, 702], [150, 702]], 'snow'),
-      peg(428, 334, 14), block(860, 515, 70, 90, 'snow'),
-    ],
-    hazards: [spikes(60, 690, 190)],
-    solution: [[[422, 318], [410, 290], [396, 262]]],
-  },
-  {
-    name: 'Last Stop', tip: 'Hold him back while the platform slides out from under him.',
-    egg: [180, 330], nest: [480, 720],
-    solids: [
-      ground([[L, 400], [90, 400]], 'snow'), ceiling([[380, 170], [680, 170]], 'rock'),
-      ground([[400, 720], [560, 720]], 'snow'),
-    ],
-    movers: [
-      mover(190, 420, 150, 480, 0, 12, { angle: 0.09 }),
-      mover(262, 412, 10, 480, 0, 12, { h: 30, angle: 0.09 }),
-    ],
-    solution: [[[520, 174], [522, 270], [520, 385]]],
-  },
-  {
-    name: 'Ski Jump', tip: 'The stone at the edge will hold a kicker. Aim for the far side.',
-    egg: [92, 85], nest: [720, 560],
-    solids: [
-      ground([[L, 95], [60, 95], [270, 430], [330, 470]], 'ice'), ground([[330, 470], [430, 475]], 'rock'),
-      ground([[610, 560], [R, 560]], 'snow'), block(830, 510, 60, 100, 'snow'),
-    ],
-    solution: [[[394, 495], [557, 458], [584, 468]]],
-  },
-  {
-    name: 'The Long Drop', tip: 'Break one big fall into several small ones.',
-    egg: [440, 60], nest: [720, 740],
-    solids: [
-      ground([[L, 120], [370, 120]], 'rock'), ground([[560, 120], [R, 120]], 'rock', 570),
-      ground([[370, 660], [500, 690], [656, 700], [656, 740], [784, 740], [784, 700], [R, 700]], 'ice'),
-    ],
-    solution: [[[374, 200], [430, 225], [490, 245]], [[556, 370], [500, 395], [440, 415]], [[374, 540], [430, 565], [490, 590]]],
-  },
-  {
-    name: 'Snowball Effect', tip: 'Let Wobbin through, but not what is behind him.',
-    egg: [255, 328], nest: [680, 465],
-    solids: [
-      ground([[L, 30], ...bowl(10, 30, 230, 354), [560, 415], [616, 425], [616, 465], [744, 465], [744, 425], [R, 425]], 'snow'),
-      ceiling([[290, 240], [440, 260]], 'rock'), block(820, 380, 80, 90, 'snow'),
-    ],
-    fallers: [{ x: 50, y: 70, r: 44, at: 0.75, kind: 'rock' }],
-    solution: [[[330, 248], [332, 275], [332, 302]]],
-  },
-  {
-    name: 'Uphill Gale', tip: 'This wind is strong enough to push him up a slope.',
-    egg: [82, 520], nest: [740, 320],
-    solids: [
-      ground([[L, 530], [50, 530], [130, 560], [230, 560]], 'snow'),
-      ground([[640, 280], [676, 280], [676, 320], [804, 320], [804, 280], [R, 280]], 'snow'), block(860, 225, 70, 110, 'snow'),
-    ],
-    hazards: [water(230, 640, 720)],
-    winds: [{ x: 120, y: 150, w: 520, h: 520, ax: 900, ay: 0 }],
-    solution: [[[215, 556], [420, 440], [646, 270]]],
-  },
-  {
-    name: 'The Summit', tip: 'Catch him, launch him, and guard the nest.',
-    egg: [165, 60], nest: [610, 660],
-    solids: [
-      ground([[L, 30], [110, 30]], 'rock'),
-      ground([[110, 460], [330, 500]], 'ice'), ground([[330, 500], [420, 505]], 'rock'),
-      ground([[495, 600], [546, 620], [546, 660], [674, 660], [674, 620], [R, 620]], 'snow'), block(740, 575, 80, 90, 'snow'), ceiling([[800, 330], [R, 330]], 'rock'),
-    ],
-    fallers: [{ x: 610, y: 100, r: 34, at: 0.3, kind: 'rock' }],
-    solution: [[[108, 263], [189, 342], [236, 370], [328, 428]], [[355, 492], [396, 489], [431, 481]], [[813, 292], [676, 362], [639, 363]]],
-  },
-];
+  ['Avalanche Alley', 'Giant snowballs! Dips in the slope are safe.', { theme: 'snow', mood: 'dawn', w: 5400, h: 2300 }, (m) => m
+    .start(5200, 1900).land([[4920, 1900], [5400, 1900]]).bridge(4920, 1900, 4460, 1990).land([[0, 1100], [600, 1100], [900, 1180], [1700, 1340], [1700, 1420], [1840, 1420], [1840, 1360], [2700, 1560], [2700, 1640], [2850, 1640], [2850, 1590], [3700, 1800], [3700, 1880], [3860, 1880], [3860, 1830], [4460, 1990]])
+    .boulders(700, 1020, 3.2, { vx: 200, life: 15, r: 34, look: 'snow' }).via(4400, 1950).via(3780, 1850, 55).check(3790, 1880).flat(3380, 3560, 1610, 50).line([3694, 1790], [3640, 1690], [3566, 1616]).gem(3460, 1570).via(3200, 1650, 60)
+    .via(2775, 1610, 55).check(2780, 1640).drop('icicle', 2300, 1050, 24).gem(2300, 1330).via(1770, 1390, 55).check(1775, 1420).critter('hawk', 'patrol', 620, 880, { dx: 200, dy: 170, period: 3.2, r: 22 }).flat(980, 1120, 1030, 50).line([1450, 1282], [1127, 1036]).gem(1050, 990)
+    .via(560, 1076).nest(260, 1100)],
 
-export const snow = specs.map((s, i) => makeLevel(`snow-${i + 1}`, 'snow', s));
+  ['Cloud Hop', 'Clouds are soft. Bounce, drift and never look down.', { theme: 'sky', w: 5200, h: 2000, top: 'cloud' }, (m) => m
+    .start(150, 1300).flat(0, 500, 1300, 120, 'grass').spring(440, 1300, 940, 200).flat(620, 940, 1040).via(700, 1016).check(780, 1040).mover(1050, 1052, 150, 300, -160, 5, 0, 'cloud').flat(1450, 1800, 880).via(1520, 856).gem(1200, 850)
+    .critter('hawk', 'swoop', 1700, 520, { range: 200, speed: 520, r: 26 }).via(1760, 856).zone('wind', 1800, 560, 560, 420, 500, -650, { cap: 300, on: 2.4, off: 1.6 }).bridge(1800, 880, 2260, 780).flat(2260, 2560, 780).via(2320, 756).check(2360, 780).crumble(2605, 780, 5).gem(2780, 670).via(3060, 756)
+    .flat(3010, 3300, 780).check(3180, 780).spring(3260, 780, 900, 200).flat(3440, 3760, 540).via(3500, 516).gem(3700, 500).bridge(3760, 540, 4200, 820).critter('hawk', 'patrol', 3980, 480, { dx: 0, dy: 280, period: 3.6, r: 24 })
+    .flat(4200, 5200, 820, 160, 'grass').via(4260, 796).patrol('bee', 4560, 620, 0, 180, 3).nest(4920, 820)],
+
+  ['Frozen Factory', 'Someone left the machines running. Beams blink before they fire.', { theme: 'factory', mood: 'night', w: 5400, h: 1700 }, (m) => m
+    .start(150, 800).land([[0, 800], [900, 800]], 'metal').box(420, 540, 500, 600, 'metal').laser(460, 600, 90, 200, 1.2, 1.4).box(660, 540, 740, 600, 'metal').laser(700, 600, 90, 200, 1.2, 1.4, 1.3).via(860, 776)
+    .bridge(900, 800, 1280, 900).land([[1280, 900], [1500, 900]], 'metal').land([[1500, 900], [2000, 900]], 'ice').land([[2000, 900], [2200, 900]], 'metal').check(1360, 900).press(1700, 900, 170, 120).press(1900, 900, 170, 120, 1.4).gem(1800, 800).via(2140, 876)
+    .mover(2300, 912, 150, 0, -340, 6).flat(2400, 2900, 570, 90, 'metal').via(2460, 546).check(2500, 570).saw(2620, 570, 200, 0, 3).via(2860, 546).bridge(2900, 570, 3320, 760).box(3070, 320, 3150, 380, 'metal').laser(3110, 380, 90, 700, 1.1, 1.5).gem(3110, 580)
+    .land([[3320, 760], [3700, 760], [3700, 1000], [4400, 1000]], 'metal').via(3380, 736).check(3440, 760).lifter(3570, 760, 130).laser(4390, 960, 180, 640, 1, 2.2).box(4400, 900, 4440, 1000, 'metal').crate(3860, 1000).gem(3750, 960).land([[4400, 900], [5400, 900]], 'metal')
+    .via(4140, 976).line([4200, 992], [4393, 906]).via(4500, 876).press(4700, 900, 160, 100).nest(5140, 900)],
+
+  ['Glacier Cave', 'Blue ice, long drops. Let the water catch you.', { theme: 'cave', mood: 'dawn', w: 3000, h: 2900, top: 'snow' }, (m) => m
+    .start(2800, 500).roof([[0, 200], [1400, 240], [3000, 200]], 'ice').land([[1800, 640], [2200, 560], [2500, 500], [3000, 500]], 'snow', 780).drop('icicle', 2300, 270, 24).drop('icicle', 2060, 270, 24).via(1860, 610).check(1880, 624)
+    .bridge(1800, 640, 1380, 780).land([[700, 780], [1380, 780]], 'ice', 920).bat(1100, 270, 170).via(1320, 756).gem(980, 660).via(740, 756).water(200, 700, 1160, 1300).land([[0, 1300], [700, 1300], [700, 1160], [1100, 1160], [1500, 1260]], 'snow', 1440).box(0, 700, 60, 1300, 'ice').gem(120, 1150).via(800, 1136).check(840, 1160)
+    .press(1060, 1160, 180, 120, 0, { style: 'ice' }).via(1440, 1220).crumble(1545, 1260, 5).drop('icicle', 1760, 860, 24).via(2060, 1236).land([[1990, 1260], [2500, 1260]], 'snow', 1440).check(2080, 1260).chaser(2460, 1260, -260, 190).flat(2240, 2420, 1140, 40, 'snow').line([2130, 1250], [2247, 1146]).gem(2330, 1100).via(2470, 1236)
+    .water(2540, 3000, 1600, 1760, -120).land([[1700, 1640], [2500, 1640], [2540, 1760], [3000, 1760]], 'snow').via(2700, 1600, 120).via(2440, 1616).drop('icicle', 2200, 1460, 22).check(2340, 1640).land([[1300, 1640], [1700, 1640]], 'ice').laser(1500, 1300, 90, 340, 1, 1.6).box(1470, 1440, 1530, 1460, 'ice').via(1340, 1616)
+    .bridge(1300, 1640, 860, 1800).land([[0, 1800], [860, 1800]], 'snow').snake(500, 1800, 130, 200).via(800, 1776).nest(240, 1800)],
+
+  ['Storm Front', 'Lightning always strikes twice, in the same place. A roof helps.', { theme: 'sky', mood: 'night', w: 5400, h: 1700 }, (m) => m
+    .start(150, 900).flat(0, 700, 900, 130).lightning(480, 200, 900).via(660, 876).bridge(700, 900, 1100, 820).lightning(900, 200, 1200, 2.2, 1).flat(1100, 1540, 820).via(1160, 796).check(1200, 820).lightning(1360, 200, 820, 1.8).gem(1360, 720).via(1500, 796)
+    .zone('wind', 1540, 500, 480, 460, -700, 0, { on: 1.5, off: 2.3, cap: 280 }).bridge(1540, 820, 1980, 900).flat(1980, 2400, 900).via(2040, 876).check(2080, 900).critter('hawk', 'swoop', 2260, 520, { range: 190, speed: 560, r: 26 }).spring(2350, 900, 920, 190).flat(2520, 2860, 640).via(2580, 616).lightning(2700, 100, 640, 1.8, 0.6).gem(2820, 600)
+    .mover(2980, 652, 150, 380, 120, 5.5, 0, 'cloud').lightning(3190, 100, 1200, 2.4, 1.2).flat(3460, 3800, 780).via(3520, 756).check(3560, 780).gem(3190, 610).via(3760, 756).crumble(3845, 780, 4).via(4220, 756).flat(4170, 4460, 780).check(4260, 780)
+    .bridge(4460, 780, 4840, 900).critter('hawk', 'patrol', 4640, 560, { dx: 0, dy: 260, period: 3.2, r: 24 }).flat(4840, 5400, 900, 130).via(4900, 876).nest(5200, 900)],
+
+  ['Blizzard Pass', 'Lean into the wind, and draw something to hide behind.', { theme: 'snow', mood: 'dusk', w: 5400, h: 1700 }, (m) => m
+    .start(150, 1000).land([[0, 1000], [700, 1000], [1000, 880], [1300, 880]]).zone('wind', 500, 600, 700, 440, -800, 0, { on: 1.8, off: 2, cap: 340 }).via(1100, 856).check(1160, 880).via(1260, 856)
+    .bridge(1300, 880, 1700, 780).drop('icicle', 1500, 400, 24).land([[1700, 780], [1960, 780]]).land([[1960, 780], [2500, 780]], 'ice').press(2100, 780, 180, 120, 0, { style: 'ice' }).press(2320, 780, 180, 120, 1.3, { style: 'ice' }).via(1760, 756).gem(2210, 690).land([[2500, 780], [2700, 780]]).via(2600, 756).check(2620, 780)
+    .mover(2800, 792, 150, 360, 0, 5).zone('wind', 2700, 400, 560, 500, 0, -900, { on: 1.2, off: 2.6, cap: 240 }).gem(2980, 640).land([[3260, 790], [3600, 790], [3600, 900], [3900, 900]]).via(3320, 766).via(3660, 876).check(3700, 900).chaser(3860, 900, -180, 180)
+    .bridge(3900, 900, 4300, 1040).shooter(4100, 1660, -90, 2, { speed: 640, dx: 120, period: 3.6 }).land([[4300, 1040], [4500, 1040]]).land([[4500, 1040], [4800, 1040]], 'ice').land([[4800, 1040], [5400, 1040]]).via(4360, 1016).spikes(4640, 4690, 1040).gem(4665, 940).via(4900, 1016).nest(5180, 1040)],
+
+  ['Laser Vault', 'Count the blinks. Lines block beams too.', { theme: 'factory', mood: 'dawn', w: 5200, h: 1900 }, (m) => m
+    .start(150, 700).land([[0, 700], [1000, 700]], 'metal', 860).plate(300, 700, 1).door(500, 700, 170, 'plate', 1, { hold: 3 }).via(300, 676).box(480, 400, 520, 530, 'metal').via(600, 676).box(690, 460, 770, 500, 'metal').laser(730, 500, 90, 200, 1, 1.4).box(850, 460, 930, 500, 'metal').laser(890, 500, 90, 200, 1, 1.4, 1.2).via(970, 676)
+    .bridge(1000, 700, 1400, 840).laser(1200, 480, 0, 230, 1, 0, 0, { spin: 60 }).box(1185, 465, 1215, 495, 'metal').land([[1400, 840], [2100, 840]], 'metal', 1000).via(1460, 816).check(1500, 840).box(1720, 560, 1780, 620, 'metal').laser(1750, 620, 90, 220, 1.1, 1.5).laser(1750, 590, 40, 330, 1.1, 1.5, 1.3).gem(1640, 750).via(2050, 816)
+    .mover(2200, 852, 150, 0, 440, 6.5).land([[2280, 1300], [3200, 1300]], 'metal').via(2340, 1276).check(2380, 1300).laser(3190, 1260, 180, 700, 1, 2.4, 0.6).box(3200, 1200, 3240, 1300, 'metal').lifter(2620, 1300, 150).gem(2800, 1190).via(3150, 1276).spring(3140, 1300, 860, -30)
+    .flat(2700, 3060, 1000, 80, 'metal').via(2960, 976).check(2900, 1000).key(2740, 960, 2).via(3030, 976).bridge(3060, 1000, 3460, 1100).land([[3460, 1100], [4300, 1100]], 'metal').via(3520, 1076).door(3700, 1100, 170, 'key', 2).box(3680, 800, 3720, 930, 'metal').check(3780, 1100)
+    .press(3960, 1100, 170, 110).press(4140, 1100, 170, 110, 1.3).gem(4050, 1000).via(4260, 1076).bridge(4300, 1100, 4640, 980).laser(4470, 640, 90, 700, 1, 1.5).box(4430, 600, 4510, 640, 'metal').land([[4640, 980], [5200, 980]], 'metal').nest(4960, 980)],
+
+  ['Sky Gauntlet', 'Floating forts with cranky engines. Keep moving.', { theme: 'sky', mood: 'dusk', w: 6000, h: 1900 }, (m) => m
+    .start(150, 1000).flat(0, 520, 1000, 130).saw(270, 1000, 130, 0, 2.6).via(480, 976).bridge(520, 1000, 940, 900).shooter(730, 1800, -90, 1.9, { speed: 640, dx: 120, period: 3 }).flat(940, 1400, 900, 100).via(1000, 876).check(1040, 900).pendulum('mace', 1220, 580, 290, 0.8, 2.6).gem(1220, 800).via(1360, 876)
+    .mover(1510, 912, 150, 0, -300, 5.4).flat(1620, 2060, 620, 100).via(1680, 596).check(1720, 620).chomper(1900, 620, 1.2, 1.5).via(2020, 596).bridge(2060, 620, 2460, 760).laser(2260, 420, 90, 700, 1, 1.5).flat(2460, 2780, 760, 100).gem(2260, 580).via(2520, 736).check(2560, 760)
+    .critter('hawk', 'swoop', 2700, 400, { range: 180, speed: 560, r: 26 }).crumble(2825, 760, 4).via(3200, 736).flat(3150, 3560, 760, 100).check(3240, 760).press(3400, 760, 170, 110).via(3520, 736).spring(3510, 760, 900, 210).flat(3700, 4060, 520, 100).via(3760, 496).gem(4020, 480).saw(3820, 520, 140, 0, 2.8).check(3730, 520)
+    .bridge(4060, 520, 4500, 780).zone('wind', 4120, 300, 320, 560, -600, 0, { on: 1.4, off: 2.4, cap: 260 }).flat(4500, 4900, 780, 100).via(4560, 756).check(4600, 780).lightning(4740, 200, 780, 1.8).via(4860, 756).bridge(4900, 780, 5300, 860).hunter('wasp', 5100, 560, 240, 180).flat(5300, 6000, 860, 140).via(5360, 836).nest(5760, 860)],
+
+  ['The Summit', 'The last climb. Ice, storm, steel and snow stand between Wobbin and the nest.', { theme: 'snow', mood: 'night', w: 3400, h: 3600 }, (m) => m
+    .start(200, 3300).land([[0, 3300], [700, 3300]]).land([[700, 3300], [1200, 3220], [1700, 3220]], 'ice').drop('icicle', 900, 2920, 24).drop('icicle', 1300, 2900, 24).land([[1700, 3220], [2000, 3220]]).via(1800, 3196).check(1840, 3220)
+    .bridge(2000, 3220, 2400, 3060).land([[2400, 3060], [3400, 3060]]).press(2640, 3060, 180, 120, 0, { style: 'ice' }).via(2460, 3036).gem(3340, 3020).via(2900, 3036).snake(3240, 3060, -130, 210).check(2800, 3060).spring(3060, 3060, 960, -140).flat(2540, 2960, 2740, 100).via(2800, 2716)
+    .chomper(2660, 2740, 1.2, 1.5).via(2570, 2716).check(2560, 2740).bridge(2540, 2740, 2120, 2600).laser(2330, 2360, 90, 560, 1, 1.5).box(2290, 2320, 2370, 2360, 'metal').gem(2330, 2580).flat(1600, 2120, 2600, 100).via(2060, 2576).saw(1760, 2600, 200, 0, 3).via(1640, 2576).check(1630, 2600)
+    .mover(1500, 2612, 150, -100, -380, 6).flat(860, 1300, 2220, 100).via(1240, 2196).check(1200, 2220).lightning(1040, 1950, 2220, 1.8).via(900, 2196).geyser(760, 1700, 2320, 2.5, 1.6).flat(880, 1300, 1840, 100).via(980, 1816).check(1170, 1840).gem(760, 1660)
+    .bridge(1300, 1840, 1700, 1680).zone('wind', 1300, 1400, 420, 500, -600, 0, { on: 1.4, off: 2.4, cap: 240 }).land([[1700, 1680], [2100, 1680], [2300, 1560], [3400, 1560]], 'snow', 1900).via(1760, 1656).chaser(2060, 1680, -240, 190).via(2260, 1560).check(2380, 1560).boulders(3300, 1500, 3.4, { vx: -190, life: 8, look: 'snow' }).nest(3000, 1560)],
+]);

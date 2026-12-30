@@ -1,0 +1,678 @@
+{
+ "farm-1": {
+  "keys": "rrRrrrRrrrRrlrLlrrrrrrrlL.lLllrrrrrrrRrrrrRrrrrrRrrrRrllRrrrRrrllr",
+  "ink": [
+   [
+    31,
+    0
+   ],
+   [
+    42,
+    1
+   ]
+  ],
+  "seconds": 13.1
+ },
+ "farm-2": {
+  "keys": "rrrrrrrrrlllrR.rrRrrrRrrrrrrRrrrrrLlrlrrrrrrrrrrrl.RrrRrllrlrrrrLl.rrr",
+  "ink": [
+   [
+    45,
+    0
+   ]
+  ],
+  "seconds": 14
+ },
+ "farm-3": {
+  "keys": "rrrrrrrrrrrllrRlr.Rrrrrrrrlr.lRrrrRrrrrrrrrllLl.rRrlrrRl.llRr.lRrrrrrLllrL..lRrrrrrrrlrr",
+  "ink": [
+   [
+    30,
+    0
+   ]
+  ],
+  "seconds": 17.6
+ },
+ "farm-4": {
+  "keys": "rrrrrrrrrrrrrrrrll.llLL.llRrRrrRrrRrrrRrRrrrL.l.Rrrr.rrrrRrrlrrrRrrRl..LllL..lL..L..lL.rL..rL..L..lL...L...Rr.lrr",
+  "ink": [
+   [
+    48,
+    0
+   ]
+  ],
+  "seconds": 22.5
+ },
+ "farm-5": {
+  "keys": "ll.lll.l..rlL.l.lllllll.lLll.l.....lL...lllrrr.llL...Rr.ll.rr..llLl.llrrrrllll.l.rrrLlrlrr",
+  "ink": [
+   [
+    11,
+    0
+   ],
+   [
+    24,
+    1
+   ]
+  ],
+  "seconds": 18
+ },
+ "farm-6": {
+  "keys": "rrrrrrrrrrr..Llr.lllLl.Rr.lLrrrlL.l.lllrrrrrrrrRrrrRrrRrrrrlRrrrRrrRrrRrrRrrrrrrrrrrRr.RrrrrrrrRrrrrrlR...RrrrlLrlrrrr.lrr",
+  "ink": [
+   [
+    51,
+    0
+   ],
+   [
+    77,
+    1
+   ]
+  ],
+  "seconds": 24.3
+ },
+ "farm-7": {
+  "keys": "rrRrrrRrrrRrrrrrrrrL.rrll..l..lllL.rrR.rlLlrrL.l.L.r.R...Rl..Rl.lRrrrrrRrrrRrrRrrrrRllrllLrr.rrrll..rrllllllllllllL.rr^ll.RrrrLlllRrrrrRrrlLl.ll.l.rrRrrrRrrRrrlrrrrrr.r",
+  "ink": [
+   [
+    71,
+    0
+   ],
+   [
+    102,
+    1
+   ],
+   [
+    147,
+    2
+   ]
+  ],
+  "seconds": 33.6
+ },
+ "farm-8": {
+  "keys": "rrRrrrRrrrRrrRrrRrrr.rrll^Rrl.l^rrRrrrRrrRrrRrrRrrrrrrrlLrlLl.LlllrrrRrrlrRrrrRrrRrrrrlrrrrrrrrrlllllrrrRrrrRrrrrrrr",
+  "ink": [
+   [
+    55,
+    0
+   ],
+   [
+    87,
+    1
+   ]
+  ],
+  "seconds": 23.2
+ },
+ "farm-9": {
+  "keys": "rrrrrrrLlrrr.RrlrrrrrRlllrrr.r^rrlRrrrlr...LLlllLll.RrrRrrrrrrRrrRrllRrrrrL.l.RrrrRrrrRrl..lrrRrrr.r",
+  "ink": [
+   [
+    26,
+    0
+   ],
+   [
+    78,
+    1
+   ]
+  ],
+  "seconds": 20
+ },
+ "farm-10": {
+  "keys": "rrrrrrrrrrRrrrRrrrRrrRrrllllL..rll.l.rrrrrrrrRrl.Rrrl.rl.r.r.rRrRrrrrrrrrrrrrrrRrrrrr...l.RrrlLrlrrrrrrlRrrrRrrRrllr.llrrrl..rrrrrr.r",
+  "ink": [
+   [
+    10,
+    0
+   ],
+   [
+    71,
+    1
+   ],
+   [
+    99,
+    2
+   ],
+   [
+    104,
+    3
+   ]
+  ],
+  "seconds": 26.6
+ },
+ "volcano-1": {
+  "keys": "rrrrrrRrrrr....RlrlRrrrrRrrrrrRrrrRrrrr.RrrrRrrrLlrrr...rrllrrr.lll.rlrrrRrrrrrrrrrRrrlrr.r",
+  "ink": [
+   [
+    34,
+    0
+   ]
+  ],
+  "seconds": 18.2
+ },
+ "volcano-2": {
+  "keys": "rrRrrrrrrrrrRrrRrlLrrrrllrrlrrrrR.RrRrrRrrrrRrrrrrrrrRrrrrrrrRrrrRrrrrrrrrRrrrrlr",
+  "ink": [
+   [
+    29,
+    0
+   ],
+   [
+    36,
+    1
+   ],
+   [
+    53,
+    2
+   ],
+   [
+    71,
+    3
+   ]
+  ],
+  "seconds": 16.2
+ },
+ "volcano-3": {
+  "keys": "rRrrrL.ll.rrrrrrrrrrrrrrrrr.RrrrLlrlL.lr^l.lLrlrrrrrrrrrrrrllLrrrrrrrrrrlrrrr",
+  "ink": [
+   [
+    16,
+    0
+   ],
+   [
+    54,
+    1
+   ],
+   [
+    66,
+    2
+   ]
+  ],
+  "seconds": 15.3
+ },
+ "volcano-4": {
+  "keys": "rrrrrrrrrrRlrlLrrrRrrrRrl..RrrRrrRrrrRrlrrrrrrrrRrr..RrrrrRrlrrr.rrRrrl..rrrr",
+  "ink": [
+   [
+    27,
+    0
+   ],
+   [
+    44,
+    1
+   ],
+   [
+    48,
+    2
+   ],
+   [
+    58,
+    3
+   ]
+  ],
+  "seconds": 15.4
+ },
+ "volcano-5": {
+  "keys": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrLlrlLl.L.l..lLll.l.l.ll.r...L.l.rl.....r.rllllrrrrrrrrrrrrrrrrLrrrrrrrrrrrrrl.l...lrrr.l..rRrrrRrrL.ll.L....llllrl.ll.llll...r.lrr",
+  "ink": [
+   [
+    22,
+    0
+   ],
+   [
+    62,
+    1
+   ],
+   [
+    142,
+    2
+   ]
+  ],
+  "seconds": 31.8
+ },
+ "volcano-6": {
+  "keys": "rrrr.RrrrrrrrRrrrRrrRl.rRrrrrrl.llLlllLl.lL...llllrrrrrrrrRrrrrrRrrrRrrrRrrrrRrrRrrrrrRrrrrrrrrrrrrRrrrrrrrrr",
+  "ink": [
+   [
+    13,
+    0
+   ],
+   [
+    77,
+    1
+   ]
+  ],
+  "seconds": 21.8
+ },
+ "volcano-7": {
+  "keys": "rrrrrrrrRrrrrrrrrrRlrlRrrrrrl........rlrRrrrRrrrrrRrrRrrRrlllrrRrlrRllll^rrr^l.rrrRrrrRrrrrrrrrl.r",
+  "ink": [
+   [
+    12,
+    0
+   ],
+   [
+    50,
+    1
+   ]
+  ],
+  "seconds": 19.6
+ },
+ "volcano-8": {
+  "keys": "rrrrrrrrr..l^l.lRrlrR.lr^rr.llLr..RlllrRrrlllLrrrrRrRrr.RrrrrRrrRrrr.rRrrrRrrrrrrrrrllrlrLrrl.rrrrrrrr.rlr....lrlrrrl^..rrRrr..r",
+  "ink": [
+   [
+    61,
+    0
+   ],
+   [
+    94,
+    1
+   ]
+  ],
+  "seconds": 25.5
+ },
+ "volcano-9": {
+  "keys": "rrrrrrrrrrRrlrrrLrrlLll..rrrrrrrrrrlL.r.Rr.lLl.lL.llrlllr^l..Rrrll.lLlrlL..ll..rR.l..rrrrrrRrrrRrrRrrrrrrl.L.llLrrrrRrlrllRr.lRr..LllrllL..rL.lRllL.l.lll.r",
+  "ink": [
+   [
+    34,
+    0
+   ],
+   [
+    91,
+    1
+   ],
+   [
+    140,
+    2
+   ]
+  ],
+  "seconds": 31
+ },
+ "volcano-10": {
+  "keys": "rrrrrrrrrrRllrrrRrrlrrRl.rl.rrrrrLrlrRrllllrrrrrRrl.RrrrRrrr.RrrrrlrrrrrrRrrrrllRrrrrrRrrrrrrrrr",
+  "ink": [
+   [
+    16,
+    0
+   ],
+   [
+    67,
+    1
+   ]
+  ],
+  "seconds": 19.1
+ },
+ "forest-1": {
+  "keys": "rrrrrrr.lrrrrrrrRrlrRrrrrrRrrrlrrrRrlr^r.rrrlrrrrRrlrrrrrrlllR.r.r.rrrrlLrrrrrl..rr.rr",
+  "ink": [
+   [
+    16,
+    0
+   ],
+   [
+    54,
+    1
+   ]
+  ],
+  "seconds": 17.2
+ },
+ "forest-2": {
+  "keys": "ll.ll.lllrrlll...llL..ll.L.rlrrrRrrrrRrrRrrrrrlll.l.l.ll.rrRrrrRrrrlLlllL.lL.lL.rlrllllllllrL.llL.llll..llllll.llll.lllr",
+  "ink": [
+   [
+    11,
+    0
+   ],
+   [
+    67,
+    1
+   ],
+   [
+    83,
+    2
+   ],
+   [
+    92,
+    3
+   ]
+  ],
+  "seconds": 23.9
+ },
+ "forest-3": {
+  "keys": "rrRrrrRrrrRrrRrllL..r^r..RrrRrrrrRrrrRrrrRrrrrlrrlrlllllllrrRrrrRrrrRrrL.l.rRrrRrrrlRrrrllR^rRrlrrrrRrrrlrr.r",
+  "ink": [
+   [
+    25,
+    0
+   ],
+   [
+    46,
+    1
+   ],
+   [
+    76,
+    2
+   ]
+  ],
+  "seconds": 21.6
+ },
+ "forest-4": {
+  "keys": "rrrrrrrrrrrrrrrrrrr.rrrRrrrl.rlRrrRrrRrrlRll.rrrrrr.r.lrRrrRrrrlRrrrrr.r",
+  "ink": [
+   [
+    16,
+    0
+   ],
+   [
+    31,
+    1
+   ],
+   [
+    46,
+    2
+   ]
+  ],
+  "seconds": 14.4
+ },
+ "forest-5": {
+  "keys": "rrRrrrrrrrrLllr..RllrrrRrrrrlRrll.Rl.lLrr.rrrrrrrrrrRrllrlll.rrrrrrrrrrrrRl.rRl..rrrrrrrrrr.llr",
+  "ink": [
+   [
+    0,
+    0
+   ],
+   [
+    49,
+    1
+   ],
+   [
+    67,
+    2
+   ],
+   [
+    81,
+    3
+   ]
+  ],
+  "seconds": 18.9
+ },
+ "forest-6": {
+  "keys": "rrrrrrrrRrlrrll.LLll.L..lLrr.^ll.l...rrrrRrrrrRrrrrRrrRrrrrrrRrrrrrrrlllllllrrrrrrlllL...l..lllllllllrlrrrlLl.lL.l...rrrlll.ll.l.lrlllr",
+  "ink": [
+   [
+    65,
+    0
+   ],
+   [
+    106,
+    1
+   ],
+   [
+    120,
+    2
+   ]
+  ],
+  "seconds": 27
+ },
+ "forest-7": {
+  "keys": "rrrrrrrrRrrrrrLrrlLlrrRrlRrrRrrrRr.Rr.rRrrrRrrrrRrrrrl.lRr.Rr.Rrrrrrl.llllrrrrrrrrrrRrrrrrrrr",
+  "ink": [
+   [
+    39,
+    0
+   ],
+   [
+    75,
+    1
+   ]
+  ],
+  "seconds": 18.5
+ },
+ "forest-8": {
+  "keys": "rrrrrrrRrrRrlr.lLrrrRrrRrrrrRrrrRrrrRrrRrrrrrrrlLlllLlllLrrrrrrrlllLllLlllL..rLl.L....L.llL.l^lrll..lRrrrrrrrrrrrRrrrRrrrrrl.rrRrrrrrrrrrrr.rr",
+  "ink": [
+   [
+    32,
+    0
+   ],
+   [
+    47,
+    1
+   ],
+   [
+    86,
+    2
+   ],
+   [
+    113,
+    3
+   ]
+  ],
+  "seconds": 28.3
+ },
+ "forest-9": {
+  "keys": "rrrRrllRrl.LrrrrRrrrRrrrRrrRrrrrrrrrrrr.rRrrrrllllrrrLrrrrRrrrRrrr...Ll.rrrrRrrrRr..RrrrRl.llRrl.rrr.r",
+  "ink": [
+   [
+    16,
+    0
+   ],
+   [
+    24,
+    1
+   ],
+   [
+    58,
+    2
+   ],
+   [
+    76,
+    3
+   ]
+  ],
+  "seconds": 20.3
+ },
+ "forest-10": {
+  "keys": "rrRl...rRrrrLr.rrLlllLllL..l.l.R.Rll.RrrrrrRl.rRlrRlrlrllrrrll.lL..rlrrlrrrrRrrRrr.l.lrl...Rrr.lLl.lRrr.LlrrrrrrrrrLrrrRrrr.rlrlrllLl.lLrrrrrRrrrRrrr..llrllrr..rrrrrrrrrrrlrrrr",
+  "ink": [
+   [
+    17,
+    0
+   ],
+   [
+    47,
+    1
+   ],
+   [
+    76,
+    2
+   ],
+   [
+    119,
+    3
+   ],
+   [
+    141,
+    4
+   ],
+   [
+    157,
+    5
+   ]
+  ],
+  "seconds": 35.2
+ },
+ "snow-1": {
+  "keys": "rrrrrrrrrrrrRrrrrRrrRrrrRrrrRr.lLl.lRlrlRrrrlRrrrrllL.rlL.rrRrrrrrrrrrrRrrrrrrrrrrrr.r",
+  "ink": [
+   [
+    17,
+    0
+   ],
+   [
+    71,
+    1
+   ]
+  ],
+  "seconds": 17.2
+ },
+ "snow-2": {
+  "keys": "ll.l.l.llll.lL..llllrlrlRlLlLll.lllL..lllrrL.lL..l.Rl.llllll..rrrlLl.L.lL.lL.ll..L..l.l.lllL.rrrr",
+  "ink": [
+   [
+    0,
+    0
+   ],
+   [
+    23,
+    1
+   ],
+   [
+    64,
+    2
+   ]
+  ],
+  "seconds": 19.3
+ },
+ "snow-3": {
+  "keys": "rRrrrrrrllr.Rl.rRrrrr.L.l..Lr.rRl.lll.lrrLrr..rL...l.R.llRrrrrrRrrrrrlrrrRrrrRrrr.Rl.lrRlrrrl.llrrrrrrrrrl.rrrrrrl.r",
+  "ink": [
+   [
+    63,
+    0
+   ],
+   [
+    100,
+    1
+   ]
+  ],
+  "seconds": 23.2
+ },
+ "snow-4": {
+  "keys": "rrr..^rrlLlrrrrrrrrrrRrrrrRrrLr.lrrrrr.r.l^..llr^.l.rR.rrl.Rll.Rl.lrlRrrrlR..rRrrrrrLl.lrrlRrrllrlr..rrrrrrrRrrRrrrrrrrrrrrrrr",
+  "ink": [
+   [
+    15,
+    0
+   ],
+   [
+    82,
+    1
+   ],
+   [
+    108,
+    2
+   ]
+  ],
+  "seconds": 25.2
+ },
+ "snow-5": {
+  "keys": "ll.l.l...l..llrrlll.l..L..rRrllLrrrlrlLllL.rrLl.rrRrRrrrRrrrRrrrrrrrRrrrrrrlrlrRrRrrlrrrl.LlllL.rl.lllllllllrllrr.ll...lllL..llrlr",
+  "ink": [
+   [
+    16,
+    0
+   ],
+   [
+    77,
+    1
+   ],
+   [
+    113,
+    2
+   ]
+  ],
+  "seconds": 25.9
+ },
+ "snow-6": {
+  "keys": "rrrrrrrrRrrrRrrrrRrrl.rrrrrr.rRrl.rrrrllrrrrRrrrlRrrrrrlLll.R.ll.RrrrrrrrrrlRrrrrrr.rrrrrrrrlRrrlr.rr",
+  "ink": [
+   [
+    8,
+    0
+   ],
+   [
+    22,
+    1
+   ],
+   [
+    86,
+    2
+   ]
+  ],
+  "seconds": 20.2
+ },
+ "snow-7": {
+  "keys": "rrRrrrRrrrRrrRrrrrrRrrrRrrrRrrrRrrrRrrrrRrrrll..R.rrL.l.Rlrllrrrrl..rRrrrrrrlrRrrrrr.r.r",
+  "ink": [
+   [
+    19,
+    0
+   ],
+   [
+    69,
+    1
+   ]
+  ],
+  "seconds": 17.6
+ },
+ "snow-8": {
+  "keys": "rrRrlr.RrrrrrrrrrrrrRlrrrlrl.lrlrlrLrrlLrrrRrl.LrrrrR.^..rlrll.ll.l.rrrrrrrrrrlrrRl.rRrrrrrrrRrrrRrrrrrrrrr",
+  "ink": [
+   [
+    13,
+    0
+   ],
+   [
+    73,
+    1
+   ],
+   [
+    93,
+    2
+   ]
+  ],
+  "seconds": 21.4
+ },
+ "snow-9": {
+  "keys": "rrRrrrRrrrRrrrrRrlrlLrrrl^rl.Llr.^rrrL.ll^lrr.rrrrrll^..rrrrlRrrrrrrrrRrrrR.lrrll.lr.R.lrRl.lllL..rRrrrrrrRrrrrr.llllLrrrrrrrrrrr.Rrrr.ll.",
+  "ink": [
+   [
+    6,
+    0
+   ],
+   [
+    49,
+    1
+   ],
+   [
+    99,
+    2
+   ],
+   [
+    124,
+    3
+   ]
+  ],
+  "seconds": 27.5
+ },
+ "snow-10": {
+  "keys": "rrRrrrRrrrRrrrRrrrrrrrrrrRrrrRrrrrrrrRrrlLrrrLlrllL.rlL...rr^rrr....lll.R.llrLl.lL.lL.rlL..rlLlRrrlrLlr.rllr.ll.lr^r..RrrlLrrrrrrrrl.lL..rRrrlRlrrrrrrrrRrrlrRrrrRrrrRrll^rrrRrrrrrrrrrrrrrr.r",
+  "ink": [
+   [
+    25,
+    0
+   ],
+   [
+    77,
+    1
+   ],
+   [
+    152,
+    2
+   ]
+  ],
+  "seconds": 37.9
+ }
+}

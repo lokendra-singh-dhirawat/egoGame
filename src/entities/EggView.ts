@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { EGG_BOTTOM, EGG_HALF_W, EGG_R, EGG_TOP } from '../physics/constants';
 import { drawFace, EGG_PIC, paintEgg, type Mood } from '../render/egg';
 import { bake, picture } from '../render/bake';
 import type { Skin } from '../systems/skins';
@@ -23,6 +24,8 @@ export class EggView {
   private spin = 0;
   private look = { x: 0, y: 0 };
   private lookGoal = { x: 0, y: 0 };
+  private seat = 0;
+  private up = { x: 0, y: -1 };
   idle = true;
 
   constructor(private readonly scene: Phaser.Scene, x: number, y: number, skin: Skin, private readonly size = 1, centroidY = 0) {
@@ -39,9 +42,17 @@ export class EggView {
     this.body.setTexture(key).setScale(1 / res);
   }
 
-  place(x: number, y: number, angle: number): void {
-    this.root.setPosition(x, y);
+  /** `up` points away from the ground, when there is some: the painted shell is egg-shaped, so it is shifted to sit on it. */
+  place(x: number, y: number, angle: number, up?: { x: number; y: number }): void {
     this.spin = angle;
+    let gap = 0;
+    if (up) {
+      const c = Math.cos(-angle), s = Math.sin(-angle), dx = -up.x * c + up.y * s, dy = -up.x * s - up.y * c;
+      gap = EGG_R - Math.hypot(EGG_HALF_W * dx, (dy < 0 ? EGG_TOP : EGG_BOTTOM) * dy);
+      this.up = up;
+    }
+    this.seat += (gap - this.seat) * 0.5;
+    this.root.setPosition(x - this.up.x * this.seat, y - this.up.y * this.seat);
   }
 
   /** Shows a feeling for a moment, or for good when no time is given. */

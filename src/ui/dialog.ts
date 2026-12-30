@@ -16,6 +16,9 @@ export class Dialog {
     scene.tweens.add({ targets: this.body, scale: 1, alpha: 1, duration: 280, ease: 'Back.out' });
   }
 
+  /** What Enter and Space press. */
+  main: (() => void) | null = null;
+
   add(...items: Phaser.GameObjects.GameObject[]): this { this.body.add(items); return this; }
 
   close(): void {

@@ -9,7 +9,10 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:e2e": "node scripts/e2e.mjs"
+    "test:e2e": "node scripts/e2e.mjs",
+    "test:e2e:portrait": "node scripts/e2e.mjs --portrait",
+    "build:youtube": "node scripts/youtube.mjs",
+    "probe": "tsx scripts/probe.ts"
   },
   "dependencies": {
     "@fontsource/baloo-2": "^6.0.1",

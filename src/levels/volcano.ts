@@ -1,123 +1,81 @@
-import { block, FAR_LEFT as L, FAR_RIGHT as R, ground, makeLevel, peg, type LevelSpec } from './build';
-import type { Basin } from './types';
+import { build } from './build';
 
-const water = (x1: number, x2: number, y: number, bottom: number, flow = 0, rise?: Basin['rise']): Basin => ({ x1, x2, y, bottom, liquid: 'water', flow, rise });
-const lava = (x1: number, x2: number, y: number, rise?: Basin['rise']): Basin => ({ x1, x2, y, bottom: 2000, liquid: 'lava', flow: 0, rise });
+/** Volcano Island: deserts, tombs, caves and craters. Arrows, falling rocks, fire, crumbling floors and the first machines. */
+export const volcano = build('volcano', [
+  ['Dune Roller', 'Sandstorms come in gusts. Hold on, then go.', { theme: 'desert', w: 4800, h: 1500 }, (m) => m
+    .start(150, 900).land([[0, 900], [400, 900], [640, 780], [860, 900], [1100, 1000], [1300, 1000]]).sign(330, 900, 'Dunes give you speed').via(1240, 976)
+    .crumble(1345, 1000, 4).spikes(1310, 1690, 1230).box(1300, 1230, 1700, 1290, 'rock').sign(1200, 1000, 'Cracked floors fall. Keep going!').land([[1700, 1000], [1960, 1000], [2160, 900], [2380, 900]]).gem(1530, 880)
+    .check(1800, 1000).snake(2290, 900, -130, 210).via(2350, 876)
+    .bridge(2380, 900, 2820, 900).zone('sand', 2400, 560, 420, 420, -900, 0, { on: 2, off: 2, cap: 300 }).land([[2820, 900], [3000, 900], [3240, 720], [3480, 900], [3700, 900]]).via(2880, 876)
+    .drop('rock', 3380, 420, 28).gem(3240, 610).check(3580, 900).zone('sand', 3700, 500, 700, 500, -1000, 0, { on: 1.8, off: 2.4, delay: 1, cap: 320 })
+    .land([[3700, 900], [3700, 1060], [4000, 1060], [4000, 940], [4800, 940]]).gem(3750, 1020).spring(3950, 1060, 700, 160).snake(4360, 940, -120, 200).nest(4600, 940)],
 
-const specs: LevelSpec[] = [
-  {
-    name: 'Turn the Tap', tip: 'The key turns on the water, and eggs float!',
-    egg: [82, 292], nest: [690, 440],
-    solids: [
-      ground([[L, 300], [60, 300], [170, 350]]), ground([[170, 740], [560, 740]], 'rock'),
-      ground([[560, 400], [626, 400], [626, 440], [754, 440], [754, 400], [R, 400]]), block(830, 360, 80, 80, 'hay'),
-    ],
-    basins: [water(170, 560, 640, 740, 130, { to: 388, speed: 120, key: 0 })],
-    keys: [{ x: 430, y: 500 }],
-    solution: [[[166, 356], [290, 430], [370, 470]]],
-  },
-  {
-    name: 'Old Faithful', tip: 'Press Play. While he floats on the geyser, draw a slide under him!',
-    egg: [300, 700], nest: [650, 520],
-    solids: [
-      ground([[L, 560], [200, 560]]), ground([[200, 740], [400, 740]], 'rock'),
-      ground([[540, 480], [586, 480], [586, 520], [714, 520], [714, 480], [R, 480]]), block(800, 440, 80, 80, 'hay'),
-    ],
-    basins: [lava(400, 540, 770)],
-    geysers: [{ x: 300, y: 740, w: 110, h: 480, on: 6, off: 3, delay: 0.4 }],
-    solution: [[[294, 434], [346, 448], [601, 492]]], solutionAt: [2.6],
-  },
-  {
-    name: 'Egg Rocket', tip: 'That TNT is going to launch him. Draw him a soft landing.',
-    egg: [165, 495], nest: [750, 620],
-    solids: [
-      ground([[L, 520], [70, 520], [70, 566], [122, 566], [122, 520], [230, 520]]),
-      ground([[640, 580], [686, 580], [686, 620], [814, 620], [814, 580], [R, 580]]), block(872, 490, 50, 180, 'hay'),
-    ],
-    basins: [lava(230, 640, 690)],
-    tnt: [{ x: 96, y: 542, at: 0.3 }],
-    solution: [[[430, 420], [530, 508], [680, 576]]],
-  },
-  {
-    name: 'Knock Knock', tip: 'The key lights the TNT. Boom goes the wall!',
-    egg: [82, 142], nest: [764, 500],
-    solids: [
-      ground([[L, 150], [60, 150], [140, 290], [210, 370], [280, 405], [560, 440], [700, 460], [700, 500], [828, 500], [828, 460], [R, 460]]),
-      block(600, 385, 34, 120, 'brick'),
-    ],
-    keys: [{ x: 360, y: 265, lights: 0 }], tnt: [{ x: 646, y: 430 }],
-    solution: [[[202, 354], [270, 343], [336, 334]]],
-  },
-  {
-    name: 'White Water', tip: 'The river will carry him off. Catch him at the waterfall.',
-    egg: [120, 285], nest: [750, 600],
-    solids: [
-      ground([[L, 370], [400, 370]], 'rock'),
-      ground([[650, 560], [686, 560], [686, 600], [814, 600], [814, 560], [R, 560]]), block(870, 510, 50, 100, 'hay'),
-    ],
-    basins: [water(L, 400, 304, 370, 260), lava(400, 650, 710)],
-    winds: [{ x: 400, y: 300, w: 60, h: 410, ax: 0, ay: 500 }],
-    solution: [[[396, 390], [520, 470], [656, 552]]],
-  },
-  {
-    name: 'Mount Grumble', tip: 'Lava bombs! Keep a roof over his head.',
-    egg: [90, 398], nest: [660, 580],
-    solids: [
-      ground([[L, 420], [60, 420], [560, 530], [596, 540], [596, 580], [724, 580], [724, 540], [760, 530], [820, 330], [860, 330], [R, 540]], 'rock'),
-      peg(330, 350), peg(560, 390),
-    ],
-    volcanoes: [{ x: 840, y: 330, first: 0.4, every: 0.75, shots: [[-180, -420], [-330, -420], [-250, -460], [-430, -440]] }],
-    solution: [[[340, 346], [450, 350], [560, 376], [740, 430]]],
-  },
-  {
-    name: 'Quick Quiz', tip: 'Steer him into the well with the right answer.',
-    egg: [350, 60], nest: [700, 420],
-    solids: [
-      ground([[L, 330], [90, 330]]), ground([[250, 330], [270, 330]], 'rock'), ground([[430, 330], [450, 330]], 'rock'),
-      ground([[450, 740], [610, 740]], 'rock'),
-      ground([[610, 380], [636, 380], [636, 420], [764, 420], [764, 380], [R, 380]]), block(835, 340, 80, 80, 'hay'),
-    ],
-    basins: [lava(90, 250, 640), lava(270, 430, 640), water(450, 610, 640, 740, 130, { to: 368, speed: 120, key: 2 })],
-    keys: [{ x: 170, y: 440, label: '4', wrong: true }, { x: 350, y: 440, label: '6', wrong: true }, { x: 530, y: 440, label: '5' }],
-    question: { text: '2 + 3 = ?', x: 660, y: 170 },
-    solution: [[[280, 210], [440, 324]]],
-  },
-  {
-    name: 'Under Pressure', tip: 'Two keys, two tanks. You can keep drawing while he floats.',
-    egg: [205, 150], nest: [780, 530],
-    solids: [
-      ground([[L, 400], [130, 400]]), ground([[130, 740], [330, 740]], 'rock'), ground([[330, 460], [480, 474]]),
-      ground([[480, 740], [690, 740]], 'rock'), ground([[690, 490], [716, 490], [716, 530], [844, 530], [844, 490], [R, 490]]),
-    ],
-    basins: [water(130, 330, 570, 740, 130, { to: 448, speed: 110, key: 0 }), water(480, 690, 640, 740, 130, { to: 480, speed: 110, key: 1 })],
-    keys: [{ x: 292, y: 465 }, { x: 648, y: 540 }],
-    solution: [[[157, 306], [217, 358], [330, 550]], [[474, 484], [540, 508], [600, 535]]], solutionAt: [0, 3],
-  },
-  {
-    name: 'Hot Feet', tip: 'The lava is rising! Get him up to the ledge, fast.',
-    egg: [92, 72], nest: [660, 440],
-    solids: [
-      ground([[L, 80], [60, 80], [200, 330], [290, 450], [360, 510], [430, 530], [540, 530], [540, 400], [596, 400], [596, 440], [724, 440], [724, 400], [R, 400]], 'rock'),
-      block(810, 350, 80, 100, 'hay'),
-    ],
-    basins: [lava(420, 540, 560, { to: 440, speed: 30 })],
-    solution: [[[358, 513], [483, 471], [534, 415]]],
-  },
-  {
-    name: 'The Big Bang Quiz', tip: 'Right answer first. Then the wall, the water and the volcano!',
-    egg: [550, 60], nest: [130, 420],
-    solids: [
-      ground([[L, 380], [66, 380], [66, 420], [194, 420], [194, 380], [290, 380]]), block(268, 325, 28, 110, 'brick'),
-      ground([[290, 740], [450, 740]], 'rock'), ground([[450, 330], [470, 330]], 'rock'), ground([[630, 330], [650, 330]], 'rock'),
-      ground([[810, 330], [R, 330]]), peg(230, 220),
-    ],
-    basins: [water(290, 450, 640, 740, -130, { to: 368, speed: 90, key: 0 }), lava(470, 630, 640), lava(650, 810, 640)],
-    keys: [{ x: 370, y: 440, label: '7', lights: 0 }, { x: 550, y: 440, label: '4', wrong: true }, { x: 730, y: 440, label: '8', wrong: true }],
-    tnt: [{ x: 226, y: 358 }],
-    volcanoes: [{ x: 18, y: 376, first: 2, every: 1, shots: [[70, -640], [105, -640], [130, -620]] }],
-    question: { text: 'Odd one out?', x: 720, y: 170 },
-    solution: [[[620, 210], [460, 324]], [[222, 214], [140, 215], [50, 235]]],
-  },
-];
+  ['Arrow Canyon', 'A drawn wall stops arrows. The red light means it is about to fire.', { theme: 'desert', mood: 'dusk', w: 5200, h: 1600 }, (m) => m
+    .start(150, 700).land([[0, 700], [900, 700], [900, 820], [1500, 820]]).box(860, 400, 900, 640, 'rock').sign(250, 700, 'Red light? Arrow!').shooter(884, 676 - 60, 180, 2.6, { first: 1.5 })
+    .via(840, 676).shooter(1700, 780, 180, 2.4, { speed: 420 }).box(1690, 600, 1730, 900, 'rock').land([[1500, 820], [1500, 1100], [2200, 1100]]).box(1200, 760, 1260, 820).gem(1360, 730)
+    .via(1530, 1076, 80).check(1640, 1100).peg(1830, 1016).sign(1720, 1100, 'Draw a roof').line([1846, 1016], [1980, 1012], [2110, 1016])
+    .roof([[1800, 940], [2160, 940]], 'rock', 880).shooter(1900, 940, 90, 1.9).shooter(2060, 940, 90, 1.9, { first: 1.95 }).via(2160, 1076)
+    .bridge(2200, 1100, 2560, 940).land([[2560, 940], [3300, 940]]).check(2640, 940).shooter(3000, 640, 125, 2.2, { near: 420, volley: 3, spread: 12, gravity: 160 }).gem(2860, 830).via(3260, 916)
+    .bridge(3300, 940, 3720, 940).shooter(3500, 1500, -90, 2, { speed: 620, dx: 160, period: 4 }).land([[3720, 940], [4000, 940], [4120, 860], [4400, 860]]).check(3800, 940)
+    .via(4330, 836).bridge(4400, 860, 4760, 1010).shooter(5180, 960, 180, 1.8, { speed: 480 }).box(5160, 700, 5200, 1000, 'rock').gem(4580, 830).land([[4760, 1010], [5200, 1010]]).box(4960, 960, 5000, 1010, 'rock').nest(4880, 1010)],
 
-export const volcano = specs.map((s, i) => makeLevel(`volcano-${i + 1}`, 'volcano', s));
+  ['Geyser Fields', 'Geysers lift eggs. Lava does not.', { theme: 'volcano', mood: 'dawn', w: 4800, h: 1700 }, (m) => m
+    .start(150, 1200).land([[0, 1200], [700, 1200]]).geyser(560, 820, 1200, 2.5, 1.5).sign(400, 1200, 'Ride the steam').flat(680, 1000, 860).gem(560, 760).via(900, 836)
+    .lava(700, 4100, 1420).bridge(1000, 860, 1420, 980).flat(1420, 1760, 980).check(1500, 980).shooter(1590, 1700, -90, 2.6, { shot: 'lava', speed: 1020, gravity: 700 }).via(1720, 956)
+    .mover(1880, 1000, 150, 380, 0, 5).flat(2400, 2760, 1000).via(2440, 976).gem(2560, 890).geyser(2700, 560, 1000, 2, 2, 1).flat(2820, 3110, 640).check(3050, 640)
+    .bridge(3110, 640, 3560, 820).drop('rock', 3380, 380, 26).flat(3560, 3900, 820).popper('fire', 3740, 820, 110, 1.2, 1.6).gem(3740, 710).via(3870, 796)
+    .bridge(3900, 820, 4180, 1000).land([[4100, 1240], [4180, 1240], [4180, 1000], [4800, 1000]]).nest(4580, 1000)],
+
+  ['Ember Road', 'Flames keep a steady rhythm. Count, then roll.', { theme: 'volcano', mood: 'night', w: 5400, h: 1500 }, (m) => m
+    .start(150, 800).land([[0, 800], [500, 800], [700, 880], [1500, 880]], 'rock').popper('fire', 860, 880, 120, 1, 1.5).popper('fire', 1060, 880, 120, 1, 1.5, 0.8).popper('fire', 1260, 880, 120, 1, 1.5, 1.6).gem(1160, 780)
+    .check(1420, 880).lava(1500, 2300, 1080).crumble(1545, 880, 3).peg(2010, 760).via(1700, 860).land([[1770, 880], [1900, 880]], 'rock').via(1860, 856).bridge(1900, 880, 2300, 760).shooter(2080, 1500, -90, 2.4, { shot: 'lava', speed: 1100, gravity: 700 })
+    .land([[2300, 760], [2700, 760], [2900, 860], [3100, 860]], 'rock').check(2400, 760).bottle(2500, 720).drop('rock', 2620, 380, 30).drop('rock', 2840, 420, 30).gem(2620, 660)
+    .bottle(3020, 820).via(3060, 836).lava(3100, 3900, 1100).bridge(3100, 860, 3440, 860).flat(3440, 3560, 860, 60, 'rock').popper('fire', 3500, 860, 120, 1, 1.6).via(3480, 836).bridge(3560, 860, 3900, 780).via(3930, 756)
+    .land([[3900, 780], [4300, 780], [4500, 900], [5400, 900]], 'rock').check(4000, 780).bottle(4080, 740).chaser(4900, 900, -340, 200).flat(4560, 4760, 760, 50, 'rock').via(4230, 756).line([4420, 846], [4566, 766]).gem(4700, 720).via(5020, 876).nest(5200, 900)],
+
+  ['Crystal Cavern', 'Down into the dark. Bats dive at whatever moves below them.', { theme: 'cave', w: 2600, h: 2900 }, (m) => m
+    .start(200, 500).roof([[0, 260], [700, 240], [1500, 300], [2600, 260]]).land([[0, 500], [900, 500], [1000, 560], [1700, 560]], 'rock', 760).bat(720, 300).bat(1300, 330).check(1100, 560).via(1640, 536)
+    .box(2520, 200, 2600, 2900, 'rock').water(2060, 2520, 940, 1080).land([[1700, 900], [2060, 900], [2060, 1080], [2520, 1080]], 'rock', 1220).line([1707, 566], [1900, 640], [2060, 760]).gem(2440, 930).via(2020, 876)
+    .drop('icicle', 1880, 700, 22).land([[900, 1100], [1300, 1040], [1700, 900]], 'rock', 1220).via(1240, 1020).drop('icicle', 1420, 780, 22).check(1000, 1090).patrol('beetle', 1180, 1036, 140, -20, 3)
+    .land([[0, 1500], [800, 1500], [1500, 1640], [2000, 1640]], 'rock', 1800).bridge(900, 1100, 560, 1300).peg(548, 1306).via(420, 1476).gem(80, 1460).bat(900, 1240, 170).chomper(1250, 1590, 1.2, 1.7).via(1700, 1616).check(1780, 1640)
+    .crumble(2045, 1640, 4).via(2300, 1616).land([[1300, 2060], [2300, 2060], [2520, 1960]], 'rock', 2200).spring(2430, 2000, 600, -120).via(2100, 2036).gem(2470, 1850).drop('icicle', 1700, 1820, 24)
+    .check(1420, 2060).bridge(1300, 2060, 900, 2240).land([[0, 2300], [300, 2300], [700, 2240], [900, 2240]], 'rock').hunter('fly', 700, 1960, 260, 150).nest(200, 2300)],
+
+  ['Tomb of the Sun', 'Old gates, hidden arrows. Plates open the way for a moment.', { theme: 'desert', mood: 'night', w: 5000, h: 1700, top: 'rock' }, (m) => m
+    .start(150, 1000).land([[0, 1000], [1100, 1000]]).roof([[300, 760], [1100, 760]], 'rock', 560).shooter(700, 760, 90, 2, { near: 300 }).door(900, 1000, 240, 'plate', 1, { hold: 4 }).plate(480, 1000, 1).via(480, 976).via(1000, 976)
+    .bridge(1100, 1000, 1480, 860).land([[1100, 1360], [1950, 1360], [1950, 1470], [2250, 1470], [2250, 1360], [2300, 1360]]).water(1950, 2250, 1374, 1470).box(2303, 760, 2337, 1160, 'rock').land([[1480, 860], [1990, 860]], 'rock', 1000).check(1560, 860)
+    .popper('spike', 1760, 860, 60, 1, 1.3).gem(1760, 760).via(1940, 836).via(2100, 1350, 100).patrol('beetle', 1500, 1340, 260, 0, 3.4).key(1200, 1320, 1)
+    .via(2280, 1336).door(2320, 1360, 200, 'key', 1).land([[2300, 1360], [2900, 1360]]).check(2440, 1360).popper('spike', 2600, 1360, 60, 1, 1.4).popper('spike', 2740, 1360, 60, 1, 1.4, 1.2).via(2860, 1336)
+    .bridge(2900, 1360, 3300, 1180).land([[3300, 1180], [4000, 1180]]).check(3380, 1180).press(3600, 1180, 150, 100).press(3800, 1180, 150, 100, 1.2).gem(3480, 1080)
+    .crumble(4045, 1180, 4).via(4300, 1156).land([[4360, 1180], [5000, 1180]]).shooter(4980, 1130, 180, 2, { speed: 400 }).box(4960, 800, 5000, 1180, 'rock').gem(4420, 1080).box(4880, 1100, 4910, 1180, 'rock').nest(4760, 1180)],
+
+  ['Gear Works', 'Saws run on rails. Find the gap and commit.', { theme: 'factory', w: 5400, h: 1600 }, (m) => m
+    .start(150, 700).land([[0, 700], [1000, 700]]).saw(420, 700, 340, 0, 4).sign(260, 700, 'Hop the saw').via(940, 676)
+    .bridge(1000, 700, 1400, 820).peg(1200, 660).saw(1210, 490, 0, 196, 3).land([[1400, 820], [2100, 820]]).check(1480, 820).press(1700, 820, 170, 110).press(1900, 820, 170, 110, 1.3).gem(1800, 720).via(2060, 796)
+    .mover(2200, 832, 150, 0, 330, 6).land([[2280, 1180], [3100, 1180]]).via(2340, 1156).check(2360, 1180).saw(2560, 1040, 380, 0, 3.6, 0, 60, 'gear').gem(2750, 1090).via(3060, 1156)
+    .bridge(3100, 1180, 3480, 980).land([[3480, 980], [3900, 980]]).via(3540, 956).check(3580, 980).lifter(3700, 980, 140).crate(3800, 980).via(3860, 956)
+    .mover(4010, 992, 150, 380, 0, 5).saw(4200, 820, 0, 160, 2.8).land([[4480, 970], [4700, 970], [4700, 900], [5400, 900]]).piston(4752, 938, -130, 0, { h: 56 }).via(4540, 946).gem(4560, 870).press(4840, 900, 160, 100, 0.5).nest(5160, 900)],
+
+  ['Pressure Point', 'Pistons shove. Let them do some of the work.', { theme: 'factory', mood: 'dusk', w: 4800, h: 1900 }, (m) => m
+    .start(150, 1500).land([[0, 1500], [800, 1500]]).laser(520, 1300, 90, 200, 1.2, 1.5).box(480, 1240, 560, 1300, 'metal').sign(300, 1500, 'Wait for the beam').via(740, 1476)
+    .mover(880, 1512, 140, 0, -360, 6).flat(970, 1500, 1130, 90, 'metal').via(1040, 1106).check(1080, 1130).lifter(1180, 1130, 150).gem(880, 1030)
+    .plate(1300, 1130, 1).door(1440, 1130, 170, 'plate', 1, { hold: 2.5 }).via(1300, 1106).via(1480, 1106).bridge(1500, 1130, 1900, 960).laser(1700, 760, 90, 700, 1.1, 1.5, 0.5).box(1660, 700, 1740, 760, 'metal')
+    .land([[1900, 960], [2600, 960]]).via(1960, 936).check(2020, 960).press(2240, 960, 170, 120).press(2440, 960, 170, 120, 1.4).gem(2340, 850).via(2560, 936)
+    .spring(2570, 960, 960, 220).flat(2720, 3100, 660, 90, 'metal').via(2900, 636).saw(2850, 660, 110, 0, 2.4).check(3066, 660)
+    .bridge(3100, 660, 3500, 860).land([[3500, 860], [3900, 860], [3900, 990], [4010, 990], [4010, 1100], [4800, 1100]]).crate(3700, 860).via(3860, 836).laser(4140, 900, 90, 200, 1.2, 1.5).box(4100, 840, 4180, 900, 'metal').gem(3950, 950)
+    .laser(4320, 900, 90, 200, 1.2, 1.5, 1.3).box(4280, 840, 4360, 900, 'metal').via(4420, 1076).nest(4600, 1100)],
+
+  ['Magma Climb', 'Straight up the chimney. Look for steam, ledges and places to draw.', { theme: 'volcano', mood: 'dusk', w: 2000, h: 3200 }, (m) => m
+    .start(200, 2800).box(0, 0, 60, 2800, 'rock').box(1940, 0, 2000, 3500, 'rock').land([[0, 2800], [700, 2800]], 'rock').lava(700, 1940, 2940).crumble(745, 2800, 4).via(1000, 2780).flat(1070, 1500, 2800, 100, 'rock').check(1160, 2800).geyser(1420, 2380, 2800, 2.4, 1.6)
+    .flat(1540, 1940, 2440, 90, 'rock').via(1700, 2416).gem(1880, 2400).popper('fire', 1620, 2440, 110, 1, 1.5).flat(900, 1300, 2300, 90, 'rock').line([1547, 2446], [1420, 2400], [1293, 2306]).via(1100, 2276).drop('rock', 1160, 1960, 28)
+    .check(960, 2300).mover(790, 2312, 150, -360, 0, 5).flat(60, 330, 2300, 90, 'rock').via(300, 2276).gem(110, 2260).geyser(200, 1800, 2300, 2.6, 1.4).flat(320, 760, 1860, 90, 'rock').via(520, 1836).check(560, 1860).bat(700, 1480)
+    .bridge(760, 1860, 1120, 1660).flat(1120, 1500, 1660, 90, 'rock').chomper(1300, 1660).via(1450, 1636).mover(1600, 1672, 150, 0, -420, 6).flat(1050, 1510, 1240, 90, 'rock').via(1460, 1216).check(1400, 1240).popper('fire', 1220, 1240, 110, 1, 1.5)
+    .via(1090, 1216).bridge(1050, 1240, 700, 1060).gem(870, 1020).flat(260, 700, 1060, 100, 'rock').nest(420, 1060)],
+
+  ['Heart of the Volcano', 'The mountain is awake. Every trick you know, one after another.', { theme: 'volcano', mood: 'night', w: 6200, h: 2100 }, (m) => m
+    .start(150, 900).land([[0, 900], [500, 900], [1100, 1140], [1400, 1140]], 'rock').boulders(80, 560, 3.8, { vx: 200, life: 8 }).box(0, 610, 160, 650, 'rock').popper('fire', 1200, 1140, 120, 1, 1.5).via(1340, 1116).check(1360, 1140)
+    .lava(1400, 2700, 1500).bridge(1400, 1140, 1780, 1140).shooter(1590, 2000, -90, 2.4, { shot: 'lava', speed: 1160, gravity: 700 }).flat(1780, 2060, 1140, 90, 'rock').via(1840, 1116).geyser(1990, 760, 1140, 2, 1.8).flat(2100, 2480, 820, 90, 'rock').gem(1990, 720).check(2180, 820).box(2246, 758, 2270, 820, 'rock').shooter(2700, 780, 180, 2.2, { speed: 420 }).box(2690, 600, 2730, 860, 'rock').via(2440, 796)
+    .crumble(2525, 1000, 2).via(2560, 976).land([[2700, 1100], [3400, 1100]], 'rock').check(2800, 1100).press(3000, 1100, 160, 110, 0, { style: 'stone' }).press(3200, 1100, 160, 110, 1.3, { style: 'stone' }).gem(3100, 1000).via(3360, 1076)
+    .lava(3400, 4600, 1500).mover(3500, 1112, 150, 360, -160, 5.5).flat(3980, 4260, 940, 90, 'rock').via(4100, 916).check(4160, 940).hunter('wasp', 4300, 660, 280, 170).bridge(4260, 940, 4600, 1100)
+    .land([[4600, 1100], [5100, 1100], [5200, 1040], [6200, 1040]], 'rock').snake(4900, 1100, -120, 210).chomper(5320, 1040).via(5180, 1020).gem(5320, 940).saw(5480, 1040, 220, 0, 3).nest(5960, 1040)],
+]);

@@ -97,7 +97,7 @@ export function paintShellHalf(c: Ctx, skin: Skin, side: -1 | 1): void {
   c.restore();
 }
 
-export type Mood = 'idle' | 'happy' | 'scared' | 'dizzy' | 'joy' | 'sad' | 'brave';
+export type Mood = 'idle' | 'happy' | 'scared' | 'dizzy' | 'joy' | 'sad' | 'brave' | 'wow';
 
 /** Draws the face for one frame. `open` is how far the eyelids are up; `look` moves the pupils. */
 export function drawFace(g: Phaser.GameObjects.Graphics, mood: Mood, open: number, lookX: number, lookY: number, t: number): void {
@@ -116,7 +116,7 @@ export function drawFace(g: Phaser.GameObjects.Graphics, mood: Mood, open: numbe
       g.lineBetween(x - s * 4, eyeY - 4, x + s * 3, eyeY).lineBetween(x + s * 3, eyeY, x - s * 4, eyeY + 4);
       continue;
     }
-    const big = mood === 'scared' ? 1.22 : 1, h = Math.max(1.6, 14 * open * big);
+    const big = mood === 'scared' || mood === 'wow' ? 1.22 : 1, h = Math.max(1.6, 14 * open * big);
     g.fillStyle(ink).fillEllipse(x, eyeY, 13 * big + 1, h + 2);
     g.fillStyle(0xffffff).fillEllipse(x, eyeY, 11 * big, h);
     if (h > 5) {
@@ -124,7 +124,7 @@ export function drawFace(g: Phaser.GameObjects.Graphics, mood: Mood, open: numbe
       g.fillStyle(ink).fillCircle(px, py, Math.min(r, h / 2.2));
       g.fillStyle(0xffffff).fillCircle(px - 1.3, py - 1.5, r * 0.36);
     }
-    const lift = { scared: [-13, -15.5], sad: [-11, -15], brave: [-14.5, -13], idle: [-14, -14.5], happy: [-15, -15.5] }[mood];
+    const lift = { scared: [-13, -15.5], sad: [-11, -15], brave: [-14.5, -13], idle: [-14, -14.5], happy: [-15, -15.5], wow: [-18, -18] }[mood];
     g.lineStyle(2.2, ink).lineBetween(x + s * 4.5, eyeY + lift[0] + 3, x - s * 3.5, eyeY + lift[1] + 3);
   }
 
@@ -132,6 +132,8 @@ export function drawFace(g: Phaser.GameObjects.Graphics, mood: Mood, open: numbe
   if (mood === 'scared') {
     g.fillStyle(ink).fillEllipse(0, y + 2, 8, 8 + Math.sin(t * 30) * 1.5);
     g.fillStyle(0xef6f86).fillEllipse(0, y + 4, 5, 3);
+  } else if (mood === 'wow') {
+    g.fillStyle(ink).fillEllipse(0, y + 2, 7, 9);
   } else if (mood === 'happy' || mood === 'joy') {
     g.fillStyle(ink).slice(0, y - 1, 6.4, 0, Math.PI, false).fillPath();
     g.fillStyle(0xef6f86).fillEllipse(0, y + 3.2, 6, 3);

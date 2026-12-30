@@ -1,7 +1,7 @@
 # Save the Egg!
 
-A physics puzzle game for the browser. Draw a path and get Wobbin the egg safely into the nest.
-40 levels in four worlds, plus Challenge, Perfect Save and a new Daily Puzzle every day.
+A physics adventure for the browser. Roll Wobbin the egg through 40 large maps, draw bridges, ramps and shields as you go,
+and bring him safely home to the nest. There is also Challenge, Perfect Save and a new Daily Road every day.
 
 ## Run it
 
@@ -9,48 +9,62 @@ A physics puzzle game for the browser. Draw a path and get Wobbin the egg safely
 npm install
 npm run dev        # play at http://localhost:5173 (add ?all to open every level)
 npm run build      # production files in dist/
-npm test           # rules, physics, every level, a year of daily puzzles
-npx playwright install chromium-headless-shell   # once, before the next command
-npm run test:e2e   # plays all 40 levels in a real browser, plus touch and menus
+npm test           # rules, physics, traps, and a winning run of every level
+npx playwright install chromium-headless-shell   # once, before the next commands
+npm run test:e2e            # plays all 40 levels in a real browser, plus touch, menus and saving
+npm run test:e2e:portrait   # the levels again on an upright phone screen
 ```
 
-`dist/` is self-contained and uses relative paths, so it can be zipped and uploaded to a games portal.
+`dist/` is self-contained and uses relative paths, so it can be zipped and uploaded.
 
 ## How to play
 
-He sets off as soon as you lift your finger (levels that need several lines wait for the last one). You can keep
-drawing while he moves: time slows down, and the line holds him as it grows. Undo, erase and reset work before the start.
+| | Touch | Keys |
+| --- | --- | --- |
+| Roll | Hold the left or right arrow | A and D, or the arrow keys |
+| Hop | Up button | Space, W or Up |
+| Draw | Drag anywhere on the world | Drag with the mouse |
+| Undo, eraser, zoom | Buttons | Z, E, C (or the wheel) |
+| Pause, restart | Buttons | Esc or P, R |
 
-Ink sticks to grass, wood, stone and snow (violet). Ink that touches nothing sticky is loose (orange) and falls
-once he sets off. Nothing sticks to ice or moss, or where something moves. Less ink earns more stars.
+Time slows while you draw. Violet ink is stuck to something and holds. Orange ink touches nothing it can stick to, so it falls;
+nothing sticks to ice or moss. Ink trickles back, and flags and bottles refill it. Lines also stop arrows and lasers.
 
-On Volcano Island, eggs float and lava burns. Keys raise the water or light TNT, quiz levels have one right key, and
-the nest stays locked until the right keys are found. A line that holds shields the egg from blasts and lava bombs.
-
-Keys: Space plays or stops, Z undoes, R clears, Esc pauses.
+Each level has three stars: reach the nest, find all three gems, and beat the clock. They need not come in one run.
 
 ## Where things are
 
 | Folder | Contents |
 | --- | --- |
 | `src/physics` | The simulation (Matter.js, fixed 120 Hz steps). No rendering, so tests run exactly what players play |
-| `src/levels` | Level data, the builders it is written with, and the daily puzzle generator |
-| `src/systems` | Drawing rules, scoring, saves, outfits, unlocking, portal adapter |
-| `src/render` | Code that paints scenery, props and the egg |
-| `src/entities` | On-screen objects: egg, ink, backdrop |
-| `src/scenes`, `src/ui` | Phaser screens, buttons, dialogs, ink meter |
+| `src/traps` | Traps: settings in, behaviour out |
+| `src/levels` | The maps, the builder they are written with, and the daily roads |
+| `src/systems` | Camera, controls, drawing rules, scoring, saves, and the solver that proves levels can be won |
+| `src/render`, `src/entities` | Code that paints everything, and the objects on screen |
+| `src/scenes`, `src/ui` | Screens, buttons, dialogs |
 | `src/audio` | Synthesised music and sound effects |
+| `src/platforms` | Adapters for game portals |
 
-## Adding a level
+## Changing a level
 
-Add an entry to a file in `src/levels`, with a `solution`: the control points of a drawing that wins. Hints, star
-limits and tests all come from it. For a line to be drawn mid-run, give its second in `solutionAt`. `npx tsx scripts/probe.ts farm-3 --trace` shows how a level plays out, and
-`--fix --seconds=30` searches for a sturdier solution.
+Maps are chains of builder calls in `src/levels`; `build.ts` lists them all. `via` and `gem` mark the route in order, and
+`bridge` and `line` are drawings the level expects at that point of the route. After any change, record a new winning run:
+
+```sh
+npm run probe -- farm-3 --save --bare --shaky
+```
+
+It reports whether the level can be won, whether it can be won without drawing (it should not be), and whether shaky lines
+still work. `npm test` fails if a level no longer matches its recorded run.
 
 ## Publishing on a portal
 
-Implement the `Platform` interface in `src/systems/platform.ts` with the portal's SDK and pass it to `usePlatform`
-before the game starts. It covers storage, loading, gameplay start and stop, and the break between levels.
-No SDKs or ads are included.
+```sh
+npm run build:youtube              # makes save-the-egg-youtube.zip; see YOUTUBE.md
+VITE_PORTAL=poki npm run build     # or crazygames, gamedistribution
+```
 
-See [TRACK.md](TRACK.md) for status and [IP.md](IP.md) for ownership and licences.
+GameDistribution also needs `VITE_PORTAL_GAME_ID`. Without `VITE_PORTAL` there are no outside scripts and no ads. The adapters
+have been tested only against stand-ins, so check each portal's current documents and sandbox first.
+
+See [YOUTUBE.md](YOUTUBE.md) for submitting to YouTube, [TRACK.md](TRACK.md) for status, [IP.md](IP.md) for ownership, and [AUDIO_LICENSES.md](AUDIO_LICENSES.md) for sound.

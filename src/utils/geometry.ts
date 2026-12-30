@@ -102,3 +102,21 @@ export function rectPoly(cx: number, cy: number, w: number, h: number, angle = 0
   return [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]]
     .map(([x, y]) => ({ x: cx + x * c - y * s, y: cy + x * s + y * c }));
 }
+
+export interface Box { x1: number; y1: number; x2: number; y2: number }
+export function boxOf(pts: Pt[], pad = 0): Box {
+  const b = { x1: Infinity, y1: Infinity, x2: -Infinity, y2: -Infinity };
+  for (const p of pts) { b.x1 = Math.min(b.x1, p.x); b.y1 = Math.min(b.y1, p.y); b.x2 = Math.max(b.x2, p.x); b.y2 = Math.max(b.y2, p.y); }
+  return { x1: b.x1 - pad, y1: b.y1 - pad, x2: b.x2 + pad, y2: b.y2 + pad };
+}
+export const inBox = (p: Pt, b: Box, pad = 0) => p.x >= b.x1 - pad && p.x <= b.x2 + pad && p.y >= b.y1 - pad && p.y <= b.y2 + pad;
+export const boxesMeet = (a: Box, b: Box) => a.x1 <= b.x2 && a.x2 >= b.x1 && a.y1 <= b.y2 && a.y2 >= b.y1;
+
+/** How far along a-b (0 to 1) it first crosses c-d, or Infinity. */
+export function crossing(a: Pt, b: Pt, c: Pt, d: Pt): number {
+  const rx = b.x - a.x, ry = b.y - a.y, sx = d.x - c.x, sy = d.y - c.y, den = rx * sy - ry * sx;
+  if (Math.abs(den) < 1e-9) return Infinity;
+  const t = ((c.x - a.x) * sy - (c.y - a.y) * sx) / den, u = ((c.x - a.x) * ry - (c.y - a.y) * rx) / den;
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? t : Infinity;
+}
+export const rad = (degrees: number) => (degrees * Math.PI) / 180;

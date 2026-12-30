@@ -1,96 +1,98 @@
-import { block, boulder, ceiling, FAR_LEFT as L, FAR_RIGHT as R, ground, makeLevel, mover, swing, water, type LevelSpec } from './build';
+import { build } from './build';
 
-const specs: LevelSpec[] = [
-  {
-    name: 'First Tumble', tip: 'Draw a slide from the grass to the nest. He sets off when you let go!',
-    egg: [270, 210], nest: [690, 600],
-    solids: [ground([[L, 350], [190, 350]]), ground([[560, 600], [R, 600]])],
-    solution: [[[186, 352], [400, 462], [620, 535]]],
-  },
-  {
-    name: 'Mind the Gap', tip: 'A straight bridge will do. Ink sticks to grass, wood and stone.',
-    egg: [92, 218], nest: [700, 465],
-    solids: [
-      ground([[L, 230], [60, 230], [300, 400], [360, 410]]),
-      ground([[560, 425], [636, 425], [636, 465], [764, 465], [764, 425], [R, 425]]),
-      block(835, 385, 80, 80, 'hay'),
-    ],
-    solution: [[[352, 402], [572, 420]]],
-  },
-  {
-    name: 'Step Up', tip: 'Speed can carry Wobbin uphill, if there is a ramp to climb.',
-    egg: [92, 165], nest: [650, 480],
-    solids: [
-      ground([[L, 160], [60, 160], [330, 510], [430, 520], [520, 520], [520, 440], [586, 440], [586, 480], [714, 480], [714, 440], [R, 440]]),
-      block(800, 390, 90, 100, 'hay'),
-    ],
-    solution: [[[324, 578], [426, 502], [496, 460]]],
-  },
-  {
-    name: 'Whoa There!', tip: 'Too fast! Draw something behind the nest to stop him.',
-    egg: [100, 50], nest: [640, 540],
-    solids: [ground([[L, 140], [60, 60], [250, 310], [330, 395], [400, 438], [460, 456], [515, 456], [566, 440], [566, 540], [740, 540]])],
-    solution: [[[718, 538], [710, 497], [707, 480]]],
-  },
-  {
-    name: 'Rocky Road', tip: 'Smooth out the bumps with a road over the rocks.',
-    egg: [80, 255], nest: [700, 560],
-    solids: [
-      ground([[L, 270], [50, 270], [170, 325], [230, 350], [231, 440], [330, 440], [331, 392], [420, 430], [421, 520], [510, 520], [511, 468], [620, 520], [636, 520], [636, 560], [764, 560], [764, 520], [R, 520]]),
-      boulder(285, 440, 30), boulder(465, 520, 30), block(830, 480, 80, 80, 'hay'),
-    ],
-    solution: [[[196, 330], [330, 374], [420, 414], [622, 508]]],
-  },
-  {
-    name: 'Down the Chimney', tip: 'Steer him into the narrow gap between the barns.',
-    egg: [270, 110], nest: [537, 720],
-    solids: [
-      ground([[180, 340], [500, 250]], 'wood', 520), ground([[574, 130], [760, 90]], 'wood', 520),
-      ground([[L, 720], [R, 720]]),
-    ],
-    solution: [[[215, 180], [350, 205], [494, 246]]],
-  },
-  {
-    name: 'Going Up', tip: 'Get him onto the lift. It leans the right way at the top.',
-    egg: [215, 240], nest: [690, 370],
-    solids: [
-      ground([[L, 340], [150, 340]]),
-      ground([[520, 330], [626, 330], [626, 370], [754, 370], [754, 330], [R, 330]]),
-    ],
-    movers: [mover(430, 570, 150, 0, -265, 6, { angle: 0.13, phase: -2.1 })],
-    solution: [[[144, 345], [230, 420], [342, 480]]],
-  },
-  {
-    name: 'Special Delivery', tip: 'The flour sack will send him flying. Give him a soft backboard.',
-    egg: [205, 397], nest: [470, 700],
-    solids: [ground([[L, 420], [260, 420], [260, 700], [600, 700], [600, 260], [R, 260]], 'grass'), ground([[600, 250], [R, 250]], 'rock', 690)],
-    swings: [swing(165, 110, 268, 34, 0.72, 1.97, { phase: Math.PI })],
-    solution: [[[597, 467], [538, 492], [537, 554]]],
-  },
-  {
-    name: 'Duck and Swoop', tip: 'Under the beam, over the pond, and back up again.',
-    egg: [92, 155], nest: [740, 460],
-    solids: [
-      ground([[L, 170], [60, 170], [200, 400]]),
-      ground([[640, 420], [676, 420], [676, 460], [804, 460], [804, 420], [R, 420]]),
-      ceiling([[390, 440], [450, 440]], 'wood'), block(860, 375, 70, 90, 'hay'),
-    ],
-    hazards: [water(200, 640, 640)],
-    solution: [[[196, 400], [314, 486], [448, 503], [528, 485], [636, 426]]],
-  },
-  {
-    name: 'Harvest Day', tip: 'Two jobs: catch the lift, then cross the stream.',
-    egg: [150, 150], nest: [785, 530],
-    solids: [
-      ground([[L, 250], [90, 250]]),
-      ground([[425, 370], [550, 420]]),
-      ground([[690, 490], [721, 490], [721, 530], [849, 530], [849, 490], [R, 490]]),
-      block(885, 450, 60, 80, 'hay'),
-    ],
-    hazards: [water(550, 690, 620)],
-    movers: [mover(335, 590, 150, 0, -245, 6, { angle: 0.13, phase: -2.1 })],
-    solution: [[[87, 241], [158, 345], [260, 485]], [[553, 424], [688, 467]]],
-  },
-];
+/** Green Farm: rolling, reversing, hopping and drawing, then the first plants, bees and rolling logs. */
+export const farm = build('farm', [
+  ['First Roll', 'Hold an arrow button to roll. Draw a bridge where the road is missing.', { theme: 'farm', w: 3600, h: 1200 }, (m) => m
+    .start(150, 800).sign(330, 800, 'Hold an arrow to roll')
+    .land([[0, 800], [620, 800], [760, 750], [960, 750], [960, 700], [1180, 700], [1340, 800], [1540, 960], [1700, 960], [1700, 800], [2050, 800], [2200, 860], [2380, 860]])
+    .row(440, 770, 4).sign(870, 750, 'Hop up here!').row(1000, 670, 4)
+    .via(1080, 676).gem(1650, 930).via(1270, 730).sign(1210, 715, 'Draw a bridge')
+    .line([1350, 800], [1520, 796], [1693, 806]).via(1760, 776).row(1760, 770, 5)
+    .check(2090, 816).bridge(2380, 860, 2760, 780).gem(2560, 700).arc(2560, 760, 5, 240, 50)
+    .land([[2760, 780], [3600, 780]]).sign(2850, 780, 'Hop over the spikes').spikes(2990, 3050, 780).arc(3020, 710, 3, 90, 30)
+    .gem(3180, 690).nest(3400, 780)],
 
-export const farm = specs.map((s, i) => makeLevel(`farm-${i + 1}`, 'farm', s));
+  ['Bee Meadow', 'Wait for the platform, then bounce on the mushroom.', { theme: 'garden', mood: 'dawn', w: 4100, h: 1350 }, (m) => m
+    .start(150, 900).land([[0, 900], [420, 900], [620, 980], [900, 980]]).row(420, 860, 5, 48, 14)
+    .mover(1000, 990, 170, 400, 0, 5.5).via(860, 956).gem(1200, 890).via(1560, 956)
+    .land([[1500, 980], [1800, 980], [2000, 880], [2300, 880]]).patrol('bee', 1700, 730, 0, 190, 3.4).sign(1580, 980, 'Bees fly to a beat')
+    .row(1850, 910, 4, 46, -20).check(2080, 880).spring(2250, 880, 900)
+    .flat(2350, 2720, 640).gem(2640, 600).arc(2500, 600, 5, 200, 30)
+    .bridge(2720, 640, 3190, 800).via(3220, 776).land([[3190, 800], [3480, 800], [3600, 860], [4100, 860]])
+    .box(3250, 740, 3320, 800, 'hay').flat(3370, 3490, 690, 40).gem(3440, 655)
+    .patrol('bee', 3660, 640, 0, 180, 3, 0.5).row(3620, 830, 4).nest(3900, 860)],
+
+  ['Snapdragon Lane', 'Snapdragons sleep between bites. Roll past while they snooze.', { theme: 'garden', w: 4300, h: 1450 }, (m) => m
+    .start(140, 700).land([[0, 700], [400, 700], [600, 800], [1300, 800], [1300, 1000], [1900, 1000]])
+    .sign(660, 800, 'Asleep is safe').chomper(820, 800).gem(1090, 700).chomper(1090, 800, 1.3, 1.7, 1.4).row(900, 770, 3).check(1240, 800)
+    .flat(1450, 1800, 760, 70).gem(1660, 720).chomper(1600, 824, 1.3, 1.6, 0.6, { flip: true, h: 112 }).via(1860, 976)
+    .bridge(1900, 1000, 2320, 820).arc(2110, 860, 5, 260, 40).land([[2320, 820], [2700, 820], [2860, 900], [3200, 900]])
+    .check(2440, 820).chomper(2620, 820, 1.2, 1.6).chomper(3010, 900, 1.2, 1.6, 0.8).via(3160, 876)
+    .mover(3300, 912, 160, 0, -270, 5.5).gem(3300, 530).land([[3400, 640], [4300, 640]]).row(3460, 610, 4)
+    .chomper(3760, 640, 1.4, 1.5).nest(4080, 640)],
+
+  ['Windmill Falls', 'Rivers carry eggs along, and water makes a soft landing.', { theme: 'falls', w: 3900, h: 1800 }, (m) => m
+    .start(150, 500).land([[0, 500], [400, 500], [460, 620], [1300, 620]], 'grass', 720).water(405, 1300, 525, 620, 170).row(600, 500, 6, 90)
+    .box(1240, 720, 1300, 1180, 'rock').zone('fall', 1300, 620, 120, 400, 0, 500).via(1380, 900, 90)
+    .land([[1300, 1130], [2100, 1130]], 'rock', 1220).water(1300, 2100, 1000, 1130).gem(1345, 990)
+    .land([[2100, 980], [2520, 980]], 'grass', 1220).check(2160, 980).frog(2260, 980, 170).sign(2150, 980, 'Frogs hop to and fro').via(2490, 956)
+    .box(2520, 1180, 2920, 1220, 'rock').spikes(2530, 2910, 1180).bridge(2520, 980, 2920, 1000).zone('fall', 2660, 300, 130, 800, 0, 700).gem(2620, 900).land([[2920, 1000], [3320, 1000]], 'grass', 1180).via(3000, 976)
+    .patrol('beetle', 3040, 980, 180, 0, 3.2).via(3380, 1100, 90)
+    .land([[2100, 1520], [3900, 1520]], 'rock').water(2100, 3900, 1380, 1520, -150).gem(3820, 1360).box(3860, 600, 3900, 1520, 'rock').row(2400, 1350, 8, 90)
+    .land([[1200, 1360], [2100, 1360]]).via(2040, 1336).patrol('beetle', 1650, 1340, 260, 0, 3.6).nest(1360, 1360)],
+
+  ['Pumpkin Patch', 'Home is to the left this time. Pumpkins drop when you pass below.', { theme: 'farm', mood: 'dusk', w: 4200, h: 1500 }, (m) => m
+    .start(4050, 700).land([[3300, 860], [3500, 780], [3700, 700], [4200, 700]]).row(3480, 750, 4, 46, -20)
+    .drop('nut', 3560, 480).sign(3860, 700, 'Look up!').drop('nut', 3400, 540).via(3340, 820)
+    .bridge(3300, 860, 2880, 860).flat(3010, 3170, 700, 50).gem(3090, 800)
+    .land([[2100, 860], [2880, 860]]).check(2800, 860).plate(2640, 860, 1).sign(2720, 860, 'Plates open gates').door(2480, 860, 150, 'plate', 1).crate(2300, 860)
+    .via(2420, 836).drop('nut', 2220, 560).row(2130, 830, 3)
+    .bridge(2100, 860, 1760, 1040).land([[1000, 1040], [1760, 1040]]).via(1700, 1016).patrol('beetle', 1380, 1020, 220, 0, 3)
+    .crumble(955, 1040, 4, -90).via(1040, 1016).land([[420, 1230], [1000, 1230], [1000, 1040]]).gem(960, 1200)
+    .spring(560, 1230, 900).land([[0, 980], [420, 980], [420, 1230]]).via(330, 950).check(300, 980)
+    .spring(60, 980, 860, 200).flat(210, 520, 740, 70).gem(470, 700).drop('nut', 160, 520).nest(230, 980)],
+
+  ['Beeline', 'Wasps give chase. Duck into the burrows, or draw a wall behind you.', { theme: 'garden', mood: 'dusk', w: 5000, h: 1400 }, (m) => m
+    .start(150, 640).land([[0, 640], [420, 640], [560, 700], [1150, 700]], 'grass', 860).sign(300, 640, 'Lines stop stingers').hunter('wasp', 860, 430, 300, 170)
+    .via(1120, 676).land([[0, 1100], [980, 1100], [980, 1240], [1300, 1240], [1300, 900], [1760, 900]]).water(980, 1300, 1116, 1240).gem(200, 1060).row(420, 1060, 5, 90).patrol('beetle', 600, 1080, 240, 0, 3.4)
+    .via(880, 1076).bridge(980, 1100, 1300, 900).via(1360, 876).check(1420, 900)
+    .roof([[1560, 780], [1760, 800], [2300, 800], [2460, 770]], 'rock', 560).land([[1760, 900], [2300, 900], [2480, 860], [2640, 860]]).hunter('wasp', 1500, 640, 300, 180).via(2560, 836)
+    .bridge(2640, 860, 3020, 860).hunter('wasp', 2830, 560, 330, 200).land([[3020, 860], [3400, 860], [3560, 760], [3700, 760]]).check(3080, 860).arc(2830, 810, 5, 260, 30)
+    .flat(3180, 3340, 690, 40).box(3110, 776, 3170, 860, 'hay').gem(3260, 650).via(3640, 736).critter('swarm', 'chase', 3900, 560, { range: 280, speed: 150, r: 30, dx: 120, period: 4 })
+    .mover(3790, 772, 150, 330, 0, 5).land([[4210, 760], [4420, 760], [4560, 840], [5000, 840]]).via(4280, 736).gem(4440, 660).nest(4780, 840)],
+
+  ['Mushroom Steps', 'Up and up! Bounce, ride and draw your way to the treetops.', { theme: 'farm', mood: 'dawn', w: 1900, h: 2900 }, (m) => m
+    .start(180, 2700).land([[0, 2700], [900, 2700], [1000, 2640], [1900, 2640]]).row(500, 2670, 4).spring(1700, 2640, 960, -150).via(1500, 2616)
+    .flat(1080, 1560, 2320).via(1300, 2290).patrol('bee', 1180, 2160, 0, 150, 3).flat(620, 940, 2320).check(860, 2320)
+    .mover(500, 2320, 150, 0, -330, 5.5).gem(500, 1890).flat(620, 980, 1960).via(740, 1936).chomper(860, 1960)
+    .bridge(980, 1960, 1360, 1780, [1150, 1890]).flat(1360, 1760, 1780).gem(1720, 1740).check(1440, 1780).spring(1580, 1780, 980, -190)
+    .flat(860, 1340, 1420).via(1200, 1396).hunter('wasp', 1010, 1180, 260, 160).drop('nut', 1120, 1130)
+    .flat(300, 640, 1420).bridge(860, 1420, 640, 1420).via(560, 1396).mover(200, 1420, 150, 0, -420, 6).via(200, 980, 80)
+    .flat(320, 700, 960).gem(660, 850).check(400, 960).bridge(700, 960, 1050, 780).flat(1050, 1600, 780, 110).chomper(1180, 780, 1.2, 1.6).nest(1440, 780)],
+
+  ['Log Jam', 'Logs roll down the hill. Shelter in the dips, or draw a stop.', { theme: 'forest', mood: 'dawn', w: 5200, h: 2100 }, (m) => m
+    .start(150, 1800).land([[0, 1800], [700, 1800], [1500, 1520], [1500, 1600], [1640, 1600], [1640, 1500], [1800, 1470], [2700, 1170], [2700, 1250], [2850, 1250], [2850, 1150], [3300, 1010], [3500, 1010]])
+    .boulders(3380, 960, 3.6, { vx: -160, life: 13, look: 'log' }).sign(480, 1800, 'Hop over the logs').row(900, 1690, 6, 80, -28)
+    .via(1570, 1560, 50).gem(1572, 1420).check(1730, 1483).row(1950, 1385, 6, 80, -27).via(2775, 1210, 55).flat(2500, 2640, 1030, 50).line([2706, 1160], [2690, 1100], [2646, 1036]).gem(2540, 990)
+    .via(3440, 986, 50).check(3470, 1010).bridge(3500, 1010, 3980, 1080).patrol('bat', 3740, 730, 0, 250, 3.2).arc(3740, 990, 5, 300, 20)
+    .land([[3980, 1080], [4240, 1130], [4240, 1330], [4600, 1330], [4760, 1250], [5200, 1250]]).snake(4590, 1330, -120, 210).gem(4280, 1290).nest(5000, 1250)],
+
+  ['River Rapids', 'Ride the current, but hop out before the thorns.', { theme: 'falls', mood: 'dawn', w: 5400, h: 1700 }, (m) => m
+    .start(150, 700).land([[0, 700], [350, 700], [400, 830], [1500, 830], [1540, 740], [1800, 740]]).water(355, 1536, 725, 830, 190).thorns(820, 700, 26).thorns(1200, 700, 26).row(500, 690, 3, 60).via(1000, 710).via(1640, 716)
+    .check(1660, 740).spitter(2240, 760, 195, 2.4, { speed: 520 }).sign(1700, 740, 'Seeds! Draw a shield').peg(1890, 560).line([1890, 578], [1886, 650], [1890, 726]).land([[1800, 740], [1800, 820], [2160, 820], [2160, 760], [2380, 760]])
+    .spikes(1960, 2020, 820).via(2100, 796).via(2330, 736)
+    .land([[2380, 1240], [3700, 1240]]).water(2380, 3700, 1060, 1240, 210).via(2520, 1040, 90).gem(2420, 1040).mover(2900, 1052, 140, 0, 60, 3).frog(3060, 1062, 220, 150, 3.2).chomper(3420, 1240, 1.3, 1.6, 0, { h: 180, r: 34 }).row(2700, 1030, 6, 90)
+    .land([[3700, 1040], [4060, 1040]]).via(3780, 1016).check(3860, 1040).gem(3990, 940)
+    .bridge(4060, 1040, 4420, 900).zone('fall', 4180, 300, 110, 1000, 0, 800).spitter(4640, 660, 160, 2.2, { speed: 430 }).land([[4420, 900], [4760, 900], [4760, 1010], [5400, 1010]]).box(4600, 680, 4680, 730, 'rock')
+    .gem(4590, 800).snake(4900, 1010, 130, 200).via(4840, 986).nest(5220, 1010)],
+
+  ['Harvest Night', 'Everything on the farm at once. High road or low road?', { theme: 'farm', mood: 'night', w: 6000, h: 1800 }, (m) => m
+    .start(150, 900).land([[0, 900], [500, 900], [640, 960], [900, 960]]).chomper(700, 960).via(860, 936)
+    .bridge(900, 960, 1240, 800).flat(1240, 1700, 800).gem(1660, 660).hunter('wasp', 1460, 560, 280, 170).crate(1560, 800, 60).check(1300, 800)
+    .crumble(1745, 800, 4).via(2080, 780).land([[900, 1200], [1500, 1200], [1800, 1280], [2500, 1280], [2500, 1180], [2700, 1100], [2900, 1100]]).spikes(1720, 2020, 1270, 20)
+    .land([[2060, 800], [2300, 800]], 'grass', 920).via(2240, 776).plate(2340, 1280, 1).via(2340, 1256, 40).check(2440, 1280).bottle(2600, 1100).door(2560, 1155, 170, 'plate', 1)
+    .via(2840, 1076).pendulum('log', 3080, 760, 280, 0.9, 3, 0, 34).bridge(2900, 1100, 3260, 1100).land([[3260, 1100], [3560, 1100], [3560, 1000], [3620, 1000]]).via(3400, 1076)
+    .spring(3490, 1100, 940, 160).flat(3640, 4100, 820).gem(3900, 700).chomper(3900, 820, 1.2, 1.7).check(4020, 820).bottle(3960, 780).boulders(5120, 740, 3.4, { vx: -140, life: 9, look: 'log' })
+    .bridge(4100, 820, 4420, 960).land([[4420, 960], [4560, 960], [5060, 780], [5200, 780], [5200, 960], [5300, 1000], [6000, 1000]]).flat(5000, 5170, 620, 44).via(4500, 936).line([4600, 936], [4993, 626]).gem(5100, 580).via(5130, 756)
+    .patrol('bee', 5440, 800, 0, 170, 3).nest(5760, 1000)],
+]);
