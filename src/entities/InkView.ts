@@ -25,10 +25,17 @@ export function drawInk(g: Phaser.GameObjects.Graphics, stroke: Pt[], held: bool
   g.strokePath();
 }
 
-export function drawHint(g: Phaser.GameObjects.Graphics, path: Pt[]): void {
-  let run = 0;
+/** Dots every 16 px along a line, however far apart its points are. */
+export function hintDots(path: Pt[], every = 16): Pt[] {
+  const dots: Pt[] = [];
+  let due = 0;
   for (let i = 1; i < path.length; i++) {
-    run += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
-    if (run > 15) { run = 0; g.fillStyle(0x2c2350, 0.35).fillCircle(path[i].x, path[i].y + 1.5, 5.5).fillStyle(HINT, 0.95).fillCircle(path[i].x, path[i].y, 4.5); }
+    const a = path[i - 1], b = path[i], len = Math.hypot(b.x - a.x, b.y - a.y);
+    for (; due <= len; due += every) dots.push({ x: a.x + ((b.x - a.x) * due) / (len || 1), y: a.y + ((b.y - a.y) * due) / (len || 1) });
+    due -= len;
   }
+  return dots;
+}
+export function drawHint(g: Phaser.GameObjects.Graphics, path: Pt[]): void {
+  for (const d of hintDots(path)) g.fillStyle(0x2c2350, 0.35).fillCircle(d.x, d.y + 1.5, 5.5).fillStyle(HINT, 0.95).fillCircle(d.x, d.y, 4.5);
 }

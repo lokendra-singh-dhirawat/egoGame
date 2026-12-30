@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { hintDots } from '../src/entities/InkView';
 import { INK_TANK } from '../src/physics/constants';
 import { Simulation } from '../src/physics/Simulation';
 import { Drawing, drawCurve, INK_RULES } from '../src/systems/Drawing';
@@ -49,5 +50,13 @@ describe('ink in the world', () => {
   it('catches the egg while it is still under the finger, and vanishes when erased', () => {
     const under = line([300, 700], [700, 700]), s = new Simulation(pegs()); s.setWet(under); run(s, 2); expect(s.egg.position.y).toBeLessThan(700);
     s.setWet(null); run(s, 1); expect(s.egg.position.y).toBeGreaterThan(720);
+  });
+});
+
+describe('hints', () => {
+  it('dot the whole line, even a straight one with only two points', () => {
+    const dots = hintDots([{ x: 0, y: 0 }, { x: 160, y: 0 }]);
+    expect(dots).toHaveLength(11); expect(dots[10]).toEqual({ x: 160, y: 0 });
+    expect(hintDots([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 22 }])).toEqual([{ x: 0, y: 0 }, { x: 10, y: 6 }, { x: 10, y: 22 }]);
   });
 });

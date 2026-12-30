@@ -2,15 +2,16 @@ import { build } from './build';
 
 /** Green Farm: rolling, reversing, hopping and drawing, then the first plants, bees and rolling logs. */
 export const farm = build('farm', [
-  ['First Roll', 'Hold an arrow button to roll. Draw a bridge where the road is missing.', { theme: 'farm', w: 3600, h: 1200 }, (m) => m
-    .start(150, 800).sign(330, 800, 'Hold an arrow to roll')
-    .land([[0, 800], [620, 800], [760, 750], [960, 750], [960, 700], [1180, 700], [1340, 800], [1540, 960], [1700, 960], [1700, 800], [2050, 800], [2200, 860], [2380, 860]])
-    .row(440, 770, 4).sign(870, 750, 'Hop up here!').row(1000, 670, 4)
-    .via(1080, 676).gem(1650, 930).via(1270, 730).sign(1210, 715, 'Draw a bridge')
-    .line([1350, 800], [1520, 796], [1693, 806]).via(1760, 776).row(1760, 770, 5)
-    .check(2090, 816).bridge(2380, 860, 2760, 780).gem(2560, 700).arc(2560, 760, 5, 240, 50)
-    .land([[2760, 780], [3600, 780]]).sign(2850, 780, 'Hop over the spikes').spikes(2990, 3050, 780).arc(3020, 710, 3, 90, 30)
-    .gem(3180, 690).nest(3400, 780)],
+  ['First Roll', 'Hold an arrow to roll. Get Wobbin home!', { theme: 'farm', w: 4600, h: 1300 }, (m) => m
+    // The mushrooms are sunk level with the ground, so that nobody can race over them.
+    // A fast slope and a throw into the air come first; then the plant under the bridge, a gap to solve alone, and the big jump home.
+    .start(150, 640).row(330, 610, 4)
+    .land([[0, 640], [480, 640], [820, 840], [920, 860], [990, 860], [990, 874], [1110, 874], [1110, 860], [1330, 860], [1330, 710], [1840, 710], [1840, 950], [2240, 950], [2240, 710], [2520, 710], [2520, 950], [2780, 950], [2780, 770], [2860, 770], [2960, 815], [3080, 905], [3150, 945], [3220, 960], [3220, 974], [3340, 974], [3340, 960], [3370, 960], [3420, 1040], [3470, 1040], [3790, 905], [4370, 905], [4370, 780], [4600, 780]])
+    .via(900, 830).spring(1050, 874, 770, 340, 110).gem(1285, 570)
+    .check(1590, 710).sign(1740, 710, 'Draw a bridge!').spikes(1850, 2230, 950).chomper(2040, 950, 1.2, 1.1, 0, { h: 150, r: 44 })
+    .bridge(1840, 710, 2240, 710).arc(2040, 660, 5, 280, 30).via(2275, 686)
+    .sign(2290, 710, 'Hop!').gem(2385, 612).check(2450, 710).spikes(2530, 2770, 950).bridge(2520, 710, 2780, 770).via(2820, 746)
+    .spring(3280, 974, 740, 430, 110).water(3375, 3600, 985, 1040, 170).gem(3570, 665).nest(4250, 905)],
 
   ['Bee Meadow', 'Wait for the platform, then bounce on the mushroom.', { theme: 'garden', mood: 'dawn', w: 4100, h: 1350 }, (m) => m
     .start(150, 900).land([[0, 900], [420, 900], [620, 980], [900, 980]]).row(420, 860, 5, 48, 14)

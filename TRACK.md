@@ -23,7 +23,7 @@ A tick means that the level is built and that, on its final version, all of thes
 
 | Done | Id | Old level | New level | Look | Map | Dangers and machinery | Lines | Flags | Run |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [x] | `farm-1` | First Tumble | **First Roll** | farm, noon | 3600×1200 | spikes | 2 | 1 | 13 s |
+| [x] | `farm-1` | First Tumble | **First Roll** | farm, noon | 4600×1300 | chomper, spring, water, spikes | 2 | 2 | 15 s |
 | [x] | `farm-2` | Mind the Gap | **Bee Meadow** | garden, dawn | 4100×1350 | bee, moving platform, spring | 1 | 1 | 14 s |
 | [x] | `farm-3` | Step Up | **Snapdragon Lane** | garden, noon | 4300×1450 | chomper, moving platform | 1 | 2 | 18 s |
 | [x] | `farm-4` | Whoa There! | **Windmill Falls** | falls, noon | 3900×1800 | frog, beetle, waterfall, water, spikes | 1 | 1 | 23 s |
@@ -86,7 +86,7 @@ A tick means that the level is built and that, on its final version, all of thes
 | Check | Result |
 | --- | --- |
 | `npm run typecheck` | clean |
-| `npm test` | 435 of 435 passed |
+| `npm test` | 436 of 436 passed |
 | `npm run probe -- --bare --shaky` | 40 of 40 won with all gems; none won without drawing; 40 of 40 won with shaky lines |
 | `npm run test:e2e` | passed: 40 levels in landscape; touch, turning the phone, pause, loss, flags, hint, win, menus, modes, saving |
 | `npm run test:e2e:portrait` | passed: 40 levels on an upright phone screen |
@@ -107,6 +107,8 @@ is within 8 px of the intended one, they swap in the exact line, because recorde
 - Scenery was never freed, and reached about 800 MB after all 40 levels.
 - In Harvest Night, the gate's plate was on the high road only, so the low road could be a dead end.
 - The YouTube build broke several of YouTube's rules; it now has its own module, tests and packaging. See [YOUTUBE.md](YOUTUBE.md).
+- Hints for straight bridges showed a single dot instead of the whole line.
+- Raised mushrooms could be raced over at full speed; the two in the first level are now level with the ground.
 - Leaving the menu while it faded in left the loading picture up for good.
 - Moving platforms carried the egg at half speed; boulders barely hurt; some flags were in reach of creatures.
 

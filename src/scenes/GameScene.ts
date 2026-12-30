@@ -22,7 +22,7 @@ import { isUnlocked, skinById, SKINS } from '../systems/skins';
 import { toast, type Dialog } from '../ui/dialog';
 import { Hud, insetsFor, type HudAction } from '../ui/Hud';
 import { lossDialog, pauseDialog, winDialog } from '../ui/results';
-import { DARK, label, panel } from '../ui/widgets';
+import { DARK, iconImage, label, panel } from '../ui/widgets';
 import { clamp, dist, lerp, type Pt } from '../utils/geometry';
 import { BaseScene } from './BaseScene';
 
@@ -74,6 +74,9 @@ export class GameScene extends BaseScene<GameArgs> {
   /** Waiting to hear whether there is an advert. */
   private asking = false;
   private debris: Phaser.GameObjects.GameObject[] = [];
+  /** Shows a newcomer how to draw the first bridge of the first level. */
+  private coach: { path: Pt[]; pencil: Phaser.GameObjects.Image; spoken: boolean } | null = null;
+  private coached = 0;
   /** What to show once a run has ended; kept so that a resize can show it again. */
   private ending: (() => void) | null = null;
 
@@ -85,7 +88,7 @@ export class GameScene extends BaseScene<GameArgs> {
     this.sim = new Simulation(this.level, mode === 'perfect');
     this.drawing = new Drawing(this.level, mode === 'challenge' ? INK_RULES.tight : INK_RULES.normal);
     this.journey = new Journey(this.level);
-    Object.assign(this, { phase: again ? 'play' : 'intro', intro: 0, tool: 'pencil', pointer: null, dialog: null, tip: null, paused: false, lag: 0, failures: 0, lives: LIVES, hintShown: false, waited: 0, shownDamage: 0, wetSize: 0, stillFor: 0, warnedLoose: false, told: false, asking: false, ending: null, debris: [] });
+    Object.assign(this, { phase: again ? 'play' : 'intro', intro: 0, tool: 'pencil', pointer: null, dialog: null, tip: null, paused: false, lag: 0, failures: 0, lives: LIVES, hintShown: false, waited: 0, shownDamage: 0, wetSize: 0, stillFor: 0, warnedLoose: false, told: false, asking: false, coach: null, coached: 0, ending: null, debris: [] });
     save.stats.launches++;
 
     audio.playMusic(this.level.theme);
@@ -129,14 +132,20 @@ export class GameScene extends BaseScene<GameArgs> {
     this.controls.usePads(this.hud.pads);
 
     this.tip = null;
-    if (this.phase !== 'won' && sim.time < 4) {
-      const text = label(this, 0, 0, `${level.name}\n${level.tip}`, 27, DARK, { wordWrap: { width: view.portrait ? 640 : 700 } });
-      this.tip = this.add.container(view.w / 2, (view.portrait ? 320 : 180), [panel(this, 0, 0, Math.ceil((text.width + 70) / 20) * 20, Math.ceil(text.height / 10) * 10 + 26), text]);
-    }
+    if (this.phase !== 'won' && sim.time < 4) this.say(`${level.name}\n${level.tip}`);
+    // Until the first level has been won, a pencil shows where its first bridge goes.
+    this.coach = mode === 'classic' && level === LEVELS[0] && !save.results.classic[level.id] && this.phase !== 'won'
+      ? { path: level.lines[0].pts, pencil: iconImage(this, 0, 0, 'pencil', 84, 0x6a53d9).setOrigin(0.5, 1).setVisible(false), spoken: false } : null;
+    if (this.coach) this.world.stage.add(this.coach.pencil);
     this.follow.jump(this.phase === 'intro' ? level.nest : sim.egg.position);
     if (this.phase === 'fail') this.egg.setVisible(false);
     this.redrawInk();
     this.show(0);
+  }
+
+  private say(words: string): void {
+    const { view } = this, text = label(this, 0, 0, words, 27, DARK, { wordWrap: { width: view.portrait ? 640 : 700 } });
+    this.tip = this.add.container(view.w / 2, (view.portrait ? 320 : 180), [panel(this, 0, 0, Math.ceil((text.width + 70) / 20) * 20, Math.ceil(text.height / 10) * 10 + 26), text]);
   }
 
   /** Puts everything where it belongs for this frame. */
@@ -151,7 +160,7 @@ export class GameScene extends BaseScene<GameArgs> {
     this.hud.update(dt, { coins: sim.coins.filter(Boolean).length, gems: sim.gems, seconds: sim.time, limit: timeLimit(this.level), ink: this.drawing.share, lives: this.lives, checkpoint: sim.checkpoint, tool: this.tool, undo: this.drawing.canUndo });
   }
 
-  private redrawInk(): void { this.world.showInk(this.drawing.strokes, this.drawing.anchored(), this.sim, this.hintShown ? this.level.lines.map((l) => l.pts) : []); }
+  private redrawInk(): void { this.world.showInk(this.drawing.strokes, this.drawing.anchored(), this.sim, this.hintShown ? this.level.lines.map((l) => l.pts) : this.coach?.pencil.visible ? [this.coach.path] : []); }
 
   // ---------------------------------------------------------------- input
 
@@ -243,7 +252,7 @@ export class GameScene extends BaseScene<GameArgs> {
     if (playing !== this.told) { this.told = playing; if (playing) platform.gameplayStart(); else platform.gameplayStop(); }
     if (this.paused) { audio.roll(0); return; }
     if (this.phase === 'intro') this.playIntro(dt, wish.move !== 0 || wish.hop);
-    else if (this.phase === 'play') { this.sim.controls = wish; if (wish.move) this.hideTip(); this.advance(dt); }
+    else if (this.phase === 'play') { this.sim.controls = wish; if (wish.move && !this.coach?.spoken) this.hideTip(); this.advance(dt); }
     const hand = this.pointer !== null && this.tool === 'pencil' ? this.input.manager.pointers.find((q) => q.id === this.pointer && q.isDown) ?? null : null;
     if (this.phase !== 'intro') this.follow.update(dt, this.sim.egg.position, this.phase === 'play' ? this.sim.velocity : { x: 0, y: 0 }, hand && { x: hand.x / this.view.zoom, y: hand.y / this.view.zoom });
     // The world may have slid along under a finger that is holding still.
@@ -265,7 +274,7 @@ export class GameScene extends BaseScene<GameArgs> {
     const { sim, drawing } = this, cur = drawing.current, size = cur?.length ?? 0;
     // The line being drawn bears weight as it grows.
     if (size !== this.wetSize) { this.wetSize = size; sim.setWet(cur); this.world.sketch(cur); }
-    const slow = cur ? dt * SLOW : dt;
+    const slow = dt * Math.min(cur ? SLOW : 1, this.teach(dt));
     this.lag += slow * 1000;
     while (this.lag >= STEP_MS && sim.status === 'running') { sim.step(); this.lag -= STEP_MS; }
     drawing.refill(slow);
@@ -274,9 +283,29 @@ export class GameScene extends BaseScene<GameArgs> {
     const far = this.journey.share;
     this.waited = this.journey.update(sim.egg.position) > far + 0.002 ? 0 : this.waited + dt;
     if (this.waited > HINT_WAIT) this.offerHint();
-    if (sim.time > 6) this.hideTip();
+    if (sim.time > 6 && !this.coach?.spoken) this.hideTip();
     if (sim.status === 'won') this.onWin();
     else if (sim.status === 'lost') this.onLoss();
+  }
+
+  /**
+   * Moves the pencil along the missing bridge, and answers how fast time should run. At the edge it nearly stops, so that
+   * nobody rolls into the pit before seeing what to do, though not for ever.
+   */
+  private teach(dt: number): number {
+    const c = this.coach;
+    if (!c) return 1;
+    const a = c.path[0], b = c.path[c.path.length - 1], p = this.sim.egg.position, v = this.sim.velocity;
+    const held = this.drawing.anchored(), across = this.drawing.strokes.some((s, i) => held[i] && Math.min(...s.map((q) => q.x)) < a.x + 25 && Math.max(...s.map((q) => q.x)) > b.x - 25);
+    const near = !across && p.x > a.x - 420 && p.x < b.x && p.y < a.y + 40, show = near && !this.drawing.current;
+    if (c.pencil.visible !== show) { c.pencil.setVisible(show); this.redrawInk(); }
+    if (!near) { if (c.spoken) { c.spoken = false; this.hideTip(); } return 1; }
+    if (!c.spoken) { this.hideTip(); this.say('Draw a bridge along the dots!'); c.spoken = true; }
+    this.coached += dt;
+    const u = clamp(((this.coached % 1.7) / 1.7) * 1.25, 0, 1), k = u * u * (3 - 2 * u);
+    c.pencil.setPosition(lerp(a.x, b.x, k), lerp(a.y, b.y, k) - 2);
+    const running = v.x > 30 && p.x > a.x - 170 && !this.args.again && this.coached < 15;
+    return running ? 0.04 : 1;
   }
 
   private offerHint(): void { const b = this.hud.buttons.hint; if (!b.root.visible && this.level.lines.length) { b.root.setVisible(true); b.pulse(); } }
@@ -291,7 +320,7 @@ export class GameScene extends BaseScene<GameArgs> {
       const sound = SOUND[h.kind], spark = SPARK[h.kind];
       if (sound) audio.play(sound, h.kind === 'coin' ? Math.random() : 0.6, h.kind === 'door' ? this.near(h.x, h.y) : 1);
       if (spark) world.puff(h.x, h.y, spark[0], spark[1], 210);
-      if (h.kind === 'spring') { world.bounce(h.x, h.y); egg.feel('wow', 0.7); }
+      if (h.kind === 'spring') { world.bounce(h.x, h.y); egg.feel('wow', 0.7); if (Math.abs(v.x) > 300) world.shout(h.x, h.y - 90, 'Wheee!', '#ffe07a'); }
       if (h.kind === 'hop') egg.stretch(-Math.PI / 2, 0.14);
       if (h.kind === 'gem') { egg.feel('joy', 0.9); world.shout(h.x, h.y - 30, `Gem ${sim.gems.filter(Boolean).length} of ${this.level.gems.length}`, '#ffc2de'); }
       if (h.kind === 'bottle') { this.drawing.topUp(INK_BOTTLE); world.shout(h.x, h.y - 30, 'More ink!', '#d5caff'); egg.feel('happy', 0.8); }

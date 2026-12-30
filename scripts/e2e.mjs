@@ -180,7 +180,7 @@ async function phone() {
   const lost = async () => { await until(() => window.__game.scene.getScene('Game').dialog, 'a loss is explained'); await page.waitForTimeout(400); };
   await page.evaluate(() => { const s = window.__game.scene.getScene('Game'); s.sim.checkpoint = 0; });
   await doom(); await lost(); await shot('lost'); await tap('Game', byText('Try again'));
-  was = await state(page); check(was.phase === 'play' && Math.abs(was.x - 2090) < 80, `a lost egg returns to its flag: ${JSON.stringify(was)}`);
+  was = await state(page); check(was.phase === 'play' && Math.abs(was.x - await page.evaluate(() => window.__game.scene.getScene('Game').level.checkpoints[0].x)) < 80, `a lost egg returns to its flag: ${JSON.stringify(was)}`);
   await doom(); await lost(); await tap('Game', 's.dialog.body.list.find(o=>o.input&&o.y>80&&o.x<0&&o.x>-120)');
   check(await page.evaluate(() => { const s = window.__game.scene.getScene('Game'); return s.hintShown && s.phase === 'play' && s.hud.buttons.hint.root.visible; }), 'after two losses the bulb shows where to draw'); await shot('hint');
 
@@ -210,7 +210,7 @@ async function modesAndMenus() {
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('save-the-egg/v1')));
   check(saved.musicVolume > 0.05 && saved.musicVolume < 0.45 && saved.soundVolume === 0.8, `volumes are set apart and saved: ${saved.musicVolume}`);
 
-  const lose = async () => { await page.evaluate(() => window.__game.scene.getScene('Game').sim.lose('spikes')); await page.waitForFunction(() => window.__game.scene.getScene('Game').dialog); await page.waitForTimeout(350); };
+  const lose = async () => { await page.evaluate(() => window.__game.scene.getScene('Game').sim.lose('spikes')); await page.waitForFunction(() => window.__game.scene.getScene('Game').dialog?.body.scale === 1); };
   await start(page, { mode: 'challenge', levelId: 'farm-1' });
   for (let i = 0; i < 3; i++) { await lose(); check((await state(page)).lives === 2 - i, 'challenge counts eggs'); if (i < 2) await click('Game', byText('Try again')); }
   await click('Game', byText('Try again')); await page.waitForFunction(() => window.__game.scene.getScene('Game').lives === 3); await scene(page, 'Game');

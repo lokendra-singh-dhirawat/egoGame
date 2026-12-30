@@ -1,17 +1,17 @@
 {
  "farm-1": {
-  "keys": "rrRrrrRrrrRrlrLlrrrrrrrlL.lLllrrrrrrrRrrrrRrrrrrRrrrRrllRrrrRrrllr",
+  "keys": "rrrrrrrrrrrrrrrrllllLrrrll.rrrrrrrrrrrrrrrRlrlLr.lrrr.r.lRrrrrrrrrrrrrrrrrrrr",
   "ink": [
    [
-    31,
+    34,
     0
    ],
    [
-    42,
+    51,
     1
    ]
   ],
-  "seconds": 13.1
+  "seconds": 15.3
  },
  "farm-2": {
   "keys": "rrrrrrrrrlllrR.rrRrrrRrrrrrrRrrrrrLlrlrrrrrrrrrrrl.RrrRrllrlrrrrLl.rrr",
