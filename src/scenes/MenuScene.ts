@@ -63,15 +63,22 @@ export class MenuScene extends BaseScene {
 
   /** Letters sit on a gentle arc and bob in turn. */
   private logo(cx: number, y: number): void {
-    const k = Math.min(1, (this.view.w - (this.view.portrait ? 90 : 500)) / 910), letters = [...GAME_TITLE].map((ch) => title(this, 0, 0, ch, 112).setScale(k));
-    const widths = letters.map((l) => (l.text === ' ' ? 34 * k : (l.width - 50) * k)), total = widths.reduce((a, b) => a + b, 0);
+    // An upright screen has room for two lines, and so for larger letters.
+    const words = GAME_TITLE.split(' '), lines = this.view.portrait && words.length > 1 ? [words.slice(0, -1).join(' '), words[words.length - 1]] : [GAME_TITLE];
+    let first = 0;
+    lines.forEach((text, i) => { this.logoLine(text, cx, y + (i - (lines.length - 1) / 2) * 118, first); first += text.length; });
+  }
+
+  private logoLine(text: string, cx: number, y: number, first: number): void {
+    const letters = [...text].map((ch) => title(this, 0, 0, ch, 112)), wide = letters.map((l) => (l.text === ' ' ? 34 : l.width - 50));
+    const k = Math.min(1, (this.view.w - (this.view.portrait ? 90 : 560)) / wide.reduce((a, b) => a + b, 0)), widths = wide.map((n) => n * k), total = widths.reduce((a, b) => a + b, 0);
     const colours = ['#ffe07a', '#ffb0c2', '#9be86a', '#8fdcff'];
     let x = cx - total / 2;
     letters.forEach((l, i) => {
       const mid = x + widths[i] / 2, u = (mid - cx) / (total / 2);
       x += widths[i];
-      l.setPosition(mid, y + u * u * 26).setAngle(u * 7).setColor(colours[i % colours.length]).setStroke('#46305e', 24);
-      this.tweens.add({ targets: l, y: '-=9', duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: i * 90 });
+      l.setScale(k).setPosition(mid, y + u * u * 26).setAngle(u * 7).setColor(colours[(first + i) % colours.length]).setStroke('#46305e', 24);
+      this.tweens.add({ targets: l, y: '-=9', duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: (first + i) * 90 });
     });
   }
 

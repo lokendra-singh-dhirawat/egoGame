@@ -1,4 +1,4 @@
-Save the Egg! includes the following third-party software.
+Wobbin's Eggventure includes the following third-party software.
 
 ==== phaser 3.90.0 ====
 The MIT License (MIT)

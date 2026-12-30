@@ -27,9 +27,9 @@ async function open(w, h, levelId, dpr = 2) {
 
 /** Where things go on each cover: `title` holds each line's height and size, `ground` is the cliffs' top, `gap` the chasm, and `egg`, `jaws`, `nest` and `chaser` are scales. */
 const LAYOUT = {
-  landscape: { title: [[185, 268]], ground: 740, gap: [610, 1370], egg: 4.1, jaws: 4.5, nest: 2.3, chaser: 3.1, cliff: [270, 1660] },
+  landscape: { title: [[132, 156], [288, 194]], ground: 740, gap: [610, 1370], egg: 4.1, jaws: 4.5, nest: 2.3, chaser: 3.1, cliff: [270, 1660] },
   portrait: { title: [[128, 205], [308, 270]], ground: 875, gap: [165, 635], egg: 4, jaws: 3.9, nest: 0, chaser: 0, cliff: [70, 740] },
-  square: { title: [[94, 146], [212, 174]], ground: 628, gap: [165, 635], egg: 2.8, jaws: 2.8, nest: 0, chaser: 0, cliff: [70, 740] },
+  square: { title: [[104, 134], [232, 160]], ground: 628, gap: [165, 635], egg: 2.8, jaws: 2.8, nest: 0, chaser: 0, cliff: [70, 740] },
 };
 /** The hero on a freshly drawn bridge, over a hungry snapdragon. Drawn with the game's own painters at full size, so every edge is sharp. */
 async function cover(name, w, h) {

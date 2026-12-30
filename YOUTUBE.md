@@ -8,9 +8,9 @@ Checked against YouTube's documents on 30 December 2026. They change, so read th
 1. **Ask for access.** Playables is in early access and its Developer Portal is by invitation. Fill in the interest form
    linked from the [Playables page](https://developers.google.com/youtube/gaming/playables). You need a YouTube channel;
    YouTube has to add it to Playables.
-2. **Settle the name first.** Other egg-drawing games have nearly the same one ([IP.md](IP.md)). YouTube refuses games that
-   infringe trademarks or copy existing Playables.
-3. **Make the package:** `npm run build:youtube` checks the build and writes `save-the-egg-youtube.zip`.
+2. **Check the name** in the trademark registers ([IP.md](IP.md)). YouTube refuses games that infringe trademarks or copy
+   existing Playables.
+3. **Make the package:** `npm run build:youtube` checks the build and writes `wobbins-eggventure-youtube.zip`.
 4. In the [Developer Portal](https://www.youtube.com/playables_portal), add a new game. Upload the ZIP and choose `index.html`
    as the entry point. Fill in the listing below and add the covers from `store/`.
 5. **Test** with the links the portal gives: desktop web, mobile web, YouTube for Android and YouTube for iOS.
@@ -21,7 +21,7 @@ Checked against YouTube's documents on 30 December 2026. They change, so read th
 
 | Field | Suggestion |
 | --- | --- |
-| Title | Save the Egg! (once the name is cleared) |
+| Title | Wobbin's Eggventure (once the name is cleared) |
 | Description | Roll Wobbin the egg through 40 lands full of snapping plants, lasers and lava. Draw bridges, ramps and shields to bring him safely home. |
 | Genre | Puzzle or adventure, whichever the portal offers |
 | Language | English |

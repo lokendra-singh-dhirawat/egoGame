@@ -21,6 +21,7 @@ export interface SaveData {
   stats: { launches: number; wins: number; breaks: number; ink: number; seconds: number };
 }
 
+/** Keeps the game's first name, so that saves made before the change still load. */
 const KEY = 'save-the-egg/v1';
 
 export const freshSave = (): SaveData => ({

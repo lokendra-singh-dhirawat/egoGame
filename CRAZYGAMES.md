@@ -5,9 +5,9 @@ before submitting. No invitation is needed: anyone can submit, and their team re
 
 ## Steps
 
-1. **Settle the name first.** Many games are called "Save the Egg" or nearly so ([IP.md](IP.md)), and CrazyGames refuses names
-   that are easily confused with others. After a change in `src/config.ts`, make the covers, videos and package again.
-2. **Make the package:** `npm run build:crazygames` checks the build and writes `save-the-egg-crazygames.zip`.
+1. **Check the name.** A web search found no other game called "Wobbin's Eggventure", but the trademark registers have not been
+   searched ([IP.md](IP.md)). After any change in `src/config.ts`, make the covers, videos and package again.
+2. **Make the package:** `npm run build:crazygames` checks the build and writes `wobbins-eggventure-crazygames.zip`.
 3. **Open an account** in the [Developer Portal](https://developer.crazygames.com) and start a new submission.
 4. **Upload** the contents of the ZIP. `index.html` must be at the top level.
 5. **Fill in the form** from the listing below. For **Progress Save**, choose the SDK's data module. Without it, progress stays
@@ -20,7 +20,7 @@ before submitting. No invitation is needed: anyone can submit, and their team re
 
 | Field | Suggestion |
 | --- | --- |
-| Title | Save the Egg! (once the name is settled) |
+| Title | Wobbin's Eggventure |
 | Category | Puzzle or adventure, whichever the form offers |
 | Devices | Desktop, phone and tablet; landscape and portrait |
 | Language | English |

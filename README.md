@@ -1,4 +1,4 @@
-# Save the Egg!
+# Wobbin's Eggventure
 
 A physics adventure for the browser. Roll Wobbin the egg through 40 large maps, draw bridges, ramps and shields as you go,
 and bring him safely home to the nest. There is also Challenge, Perfect Save and a new Daily Road every day.
@@ -60,8 +60,8 @@ still work. `npm test` fails if a level no longer matches its recorded run.
 ## Publishing on a portal
 
 ```sh
-npm run build:youtube              # makes save-the-egg-youtube.zip; see YOUTUBE.md
-npm run build:crazygames           # makes save-the-egg-crazygames.zip; see CRAZYGAMES.md
+npm run build:youtube              # makes wobbins-eggventure-youtube.zip; see YOUTUBE.md
+npm run build:crazygames           # makes wobbins-eggventure-crazygames.zip; see CRAZYGAMES.md
 VITE_PORTAL=poki npm run build     # or gamedistribution
 ```
 

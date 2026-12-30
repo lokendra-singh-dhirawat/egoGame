@@ -3,7 +3,7 @@ dist/
 dist-e2e*/
 dist-youtube*/
 dist-crazygames*/
-save-the-egg-*.zip
+wobbins-eggventure-*.zip
 *.log
 .DS_Store
 .env*

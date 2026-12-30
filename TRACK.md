@@ -121,12 +121,12 @@ is within 8 px of the intended one, they swap in the exact line, because recorde
 - Daily roads are chains of ready-made stretches. Every stretch is tested, and 21 whole days were solved, but not every day.
 - Matter.js is in the build twice, because Phaser carries its own copy.
 - Saves live in one browser and do not sync, except through YouTube's or CrazyGames' own storage.
-- The name is close to existing games. See [IP.md](IP.md).
+- The name has had a web search only, not a trademark search. See [IP.md](IP.md).
 
 ## Next
 
 1. Play-test on real Android and iOS devices. Watch where people get stuck, then tune difficulty, sound and frame rate.
-2. Settle the name.
+2. Search the trademark registers for the name.
 3. Ask YouTube for Playables access, then follow [YOUTUBE.md](YOUTUBE.md).
 4. Submit to CrazyGames, following [CRAZYGAMES.md](CRAZYGAMES.md).
 5. Open other portal accounts, check each SDK's current documents, and test the adapters in their sandboxes.

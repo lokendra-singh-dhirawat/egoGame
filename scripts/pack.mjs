@@ -9,7 +9,7 @@ const PORTAL = process.argv[2], RULES = {
   crazygames: { hosts: ['sdk.crazygames.com'], banned: ['requestFullscreen(', 'document.cookie'], first: false },
 }, rules = RULES[PORTAL];
 if (!rules) { console.error(`Which portal? ${Object.keys(RULES).join(' or ')}`); process.exit(1); }
-const OUT = `dist-${PORTAL}`, ZIP = `save-the-egg-${PORTAL}.zip`, MIB = 1024 * 1024;
+const OUT = `dist-${PORTAL}`, ZIP = `wobbins-eggventure-${PORTAL}.zip`, MIB = 1024 * 1024;
 const built = spawnSync('npx', ['vite', 'build', '--outDir', OUT], { stdio: 'inherit', env: { ...process.env, VITE_PORTAL: PORTAL } });
 if (built.status) process.exit(built.status ?? 1);
 

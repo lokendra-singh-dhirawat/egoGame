@@ -27,7 +27,8 @@ async function open(options, saved) {
   page.on('console', (m) => { if (/AudioContext encountered an error from the audio device/.test(m.text())) return; if (m.type() === 'error' || (m.type() === 'warning' && !/GPU stall|GL Driver|swiftshader|AudioContext/i.test(m.text()))) problems.push(`console: ${m.text()}`); });
   page.on('pageerror', (e) => problems.push(`page error: ${e.stack}`));
   await page.goto(URL);
-  await page.waitForFunction(() => window.__game?.scene.isActive('Menu'));
+  // The loading picture lies over the game a moment longer, and would take the first press.
+  await page.waitForFunction(() => window.__game?.scene.isActive('Menu') && !document.getElementById('loading'));
   return page;
 }
 const scene = (page, key) => page.waitForFunction((k) => { const s = window.__game.scene.getScene(k); return s.scene.isActive() && !s.cameras.main.fadeEffect.isRunning; }, key);
