@@ -44,7 +44,8 @@ class AudioEngine {
 
   /** Browsers only allow sound after a touch or click, so this is called from the first one. */
   unlock(): void {
-    if (this.ctx) { if (this.ctx.state === 'suspended' && !this.quiet) void this.ctx.resume(); return; }
+    if (this.ctx) { // iOS has a third state, "interrupted", after a phone call or a visit to another app.
+      if (this.ctx.state !== 'running' && !this.quiet) void this.ctx.resume(); return; }
     try { this.ctx = new AudioContext(); } catch { return; }
     const ctx = this.ctx, out = ctx.createDynamicsCompressor();
     out.connect(ctx.destination);

@@ -61,10 +61,11 @@ still work. `npm test` fails if a level no longer matches its recorded run.
 
 ```sh
 npm run build:youtube              # makes save-the-egg-youtube.zip; see YOUTUBE.md
-VITE_PORTAL=poki npm run build     # or crazygames, gamedistribution
+npm run build:crazygames           # makes save-the-egg-crazygames.zip; see CRAZYGAMES.md
+VITE_PORTAL=poki npm run build     # or gamedistribution
 ```
 
-GameDistribution also needs `VITE_PORTAL_GAME_ID`. Without `VITE_PORTAL` there are no outside scripts and no ads. The adapters
-have been tested only against stand-ins, so check each portal's current documents and sandbox first.
+GameDistribution also needs `VITE_PORTAL_GAME_ID`. Without `VITE_PORTAL` there are no outside scripts and no ads. None of
+the adapters has been tried on its live portal, so check each one's current documents and sandbox first.
 
-See [YOUTUBE.md](YOUTUBE.md) for submitting to YouTube, [TRACK.md](TRACK.md) for status, [IP.md](IP.md) for ownership, and [AUDIO_LICENSES.md](AUDIO_LICENSES.md) for sound.
+See [CRAZYGAMES.md](CRAZYGAMES.md) and [YOUTUBE.md](YOUTUBE.md) for submitting, [TRACK.md](TRACK.md) for status, [IP.md](IP.md) for ownership, and [AUDIO_LICENSES.md](AUDIO_LICENSES.md) for sound.

@@ -13,6 +13,10 @@ export interface Platform {
   breakpoint(): Promise<void>;
   /** Whether the game may offer to share a result. */
   sharing: boolean;
+  /** Whether someone new goes straight to the first level, past the menu. */
+  straightIn: boolean;
+  /** How much of the game has been finished, 0 to 100. */
+  progress(percent: number): void;
 }
 
 export const webPlatform: Platform = {
@@ -23,6 +27,8 @@ export const webPlatform: Platform = {
   gameplayStop() {},
   async breakpoint() {},
   sharing: true,
+  straightIn: false,
+  progress() {},
 };
 
 export let platform: Platform = webPlatform;

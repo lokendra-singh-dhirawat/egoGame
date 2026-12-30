@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LEVELS } from '../src/levels';
 import { adBreak } from '../src/platforms/adbreak';
+import { connectCrazyGames, type CrazySdk } from '../src/platforms/crazygames';
 import { connectYouTube } from '../src/platforms/youtube';
 import { connect } from '../src/platforms';
 import { heldPads } from '../src/systems/Controls';
@@ -98,6 +99,8 @@ describe('portals', () => {
     const q = quiet(); await adBreak(q, ({ started, done }) => { started(); done(); done(); }); expect(q.hold).toHaveBeenCalledTimes(1); expect(q.release).toHaveBeenCalledTimes(1);
     const n = quiet(); await adBreak(n, () => undefined, 10); expect(n.hold).not.toHaveBeenCalled();
     await adBreak(quiet(), () => { throw new Error('blocked'); });
+    // An advert that comes after the wait still stops the game, and gives it back.
+    const l = quiet(); let ad: any; await adBreak(l, (on) => { ad = on; }, 5); ad.started(); expect(l.hold).toHaveBeenCalledTimes(1); ad.done(); expect(l.release).toHaveBeenCalledTimes(1);
   });
   it('carry on when the portal cannot be reached', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -105,12 +108,29 @@ describe('portals', () => {
   });
   it('pass calls on to each portal', async () => {
     const calls: string[] = [], note = (n: string) => () => { calls.push(n); }, load = async () => undefined;
-    const crazy = await connect('crazygames', { quiet: quiet(), load, root: { CrazyGames: { SDK: { init: async () => undefined, game: { gameplayStart: note('start'), gameplayStop: note('stop') }, ad: { requestAd: (_: string, o: any) => { calls.push('ad'); o.adStarted(); o.adFinished(); } } } } } });
-    crazy.gameplayStart!(); crazy.gameplayStop!(); await crazy.breakpoint!();
     const poki = await connect('poki', { quiet: quiet(), load, root: { PokiSDK: { init: async () => undefined, gameLoadingFinished: note('loaded'), commercialBreak: async (s: () => void) => { s(); calls.push('break'); } } } }); poki.ready!(); await poki.breakpoint!();
     const root: Record<string, any> = {}, q = quiet(); root.gdsdk = { showAd: async () => { root.GD_OPTIONS.onEvent({ name: 'SDK_GAME_PAUSE' }); calls.push('gd'); } };
     await (await connect('gamedistribution', { quiet: q, load, root, gameId: 'x' })).breakpoint!(); expect(q.hold).toHaveBeenCalled(); expect(q.release).toHaveBeenCalled();
-    expect(calls).toEqual(['start', 'stop', 'ad', 'loaded', 'break', 'gd']);
+    expect(calls).toEqual(['loaded', 'break', 'gd']);
+  });
+  describe('on CrazyGames', () => {
+    const fake = (o: { environment?: string; keeps?: boolean } = {}) => {
+      const box: Record<string, string> = { k: 'old' }, on: { settings?: (s: any) => void } = {}, need = () => { if (o.keeps === false) throw new Error('dataModuleDisabled'); };
+      const sdk = { init: async () => undefined, environment: o.environment ?? 'crazygames', game: { settings: { muteAudio: true }, addSettingsChangeListener: (f: any) => { on.settings = f; }, gameplayStart: vi.fn(), gameplayStop: vi.fn(), loadingStart: vi.fn(), loadingStop: vi.fn(), reportGameCompletedPercentage: vi.fn() }, ad: { requestAd: vi.fn((_k: string, f: any) => f.adError({ code: 'adCooldown' })) }, data: { getItem: (k: string) => { need(); return box[k] ?? null; }, setItem: (k: string, v: string) => { need(); box[k] = v; } } } satisfies CrazySdk;
+      return { sdk, box, on };
+    };
+    const join = (sdk: CrazySdk, mute = vi.fn(), q = quiet()) => connectCrazyGames({ quiet: q, mute, load: async () => undefined, sdk: () => sdk, patience: 50 });
+    it('keeps progress there, obeys its mute switch and goes on when there is no advert', async () => {
+      const { sdk, box, on } = fake(), mute = vi.fn(), q = quiet(), p = await join(sdk, mute, q);
+      expect(p.read!('k')).toBe('old'); p.write!('k', 'new'); expect(box.k).toBe('new'); expect(mute).toHaveBeenLastCalledWith(true); on.settings!({ muteAudio: false }); expect(mute).toHaveBeenLastCalledWith(false);
+      p.ready!(); p.gameplayStart!(); p.gameplayStop!(); p.progress!(50); expect(sdk.game.loadingStop).toHaveBeenCalled(); expect(sdk.game.gameplayStart).toHaveBeenCalled(); expect(sdk.game.reportGameCompletedPercentage).toHaveBeenCalledWith(50);
+      await p.breakpoint!(); expect(q.hold).not.toHaveBeenCalled(); expect(p.sharing).toBe(false);
+    });
+    it('plays on elsewhere, when it never answers, and when it keeps no progress', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      expect(await join(fake({ environment: 'disabled' }).sdk)).toEqual({}); expect(await join({ ...fake().sdk, init: () => new Promise(() => undefined) })).toEqual({});
+      const p = await join(fake({ keeps: false }).sdk); expect(p.read!('k')).toBeNull(); p.write!('k', 'x'); warn.mockRestore();
+    });
   });
   describe('on YouTube', () => {
     const fake = (loadData: () => Promise<string>) => {

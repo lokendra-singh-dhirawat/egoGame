@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 
 const REAL = process.argv.includes('--real'), SHOTS = process.env.SHOTS, OUT = 'dist-youtube-test', HOST = 'http://playable.test/', problems = [], check = (ok, what) => { if (!ok) problems.push(what); };
-if (spawnSync('npx', ['vite', 'build', '--mode', 'e2e', '--outDir', OUT], { env: { ...process.env, VITE_PORTAL: 'youtube' }, stdio: 'ignore' }).status) throw new Error('build failed');
+if (spawnSync('npx', ['vite', 'build', '--mode', 'e2e', '--outDir', OUT], { env: { ...process.env, VITE_PORTAL: 'youtube' }, stdio: ['ignore', 'ignore', 'inherit'] }).status) throw new Error('build failed');
 const CSP = "default-src 'none'; script-src 'report-sample' 'self' 'unsafe-eval' 'unsafe-inline' blob: https://www.youtube.com/game_api/v0 https://www.youtube.com/game_api/v0/ https://www.youtube.com/game_api/v1 https://www.youtube.com/game_api/v1/; object-src 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self' data: https://fonts.googleapis.com https://fonts.gstatic.com; connect-src 'self' blob: data:; sandbox allow-pointer-lock allow-same-origin allow-scripts; base-uri 'self'; manifest-src 'self'; worker-src 'self' blob:";
 const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' };
 const SDK = `(() => { const log = window.__log = [], on = window.__on = {}; let read = false, audio = window.__audio ?? true;

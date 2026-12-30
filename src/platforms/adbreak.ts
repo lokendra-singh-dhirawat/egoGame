@@ -8,9 +8,10 @@ export interface Quiet { hold(): void; release(): void }
 export function adBreak(quiet: Quiet, request: (on: { started(): void; done(): void }) => void, patience = 8000): Promise<void> {
   return new Promise((resolve) => {
     let over = false, held = false;
-    const done = () => { if (over) return; over = true; clearTimeout(timer); if (held) quiet.release(); resolve(); };
     // The wait is only for an answer: once an advert has started it may take as long as it likes.
-    const timer = setTimeout(done, patience);
+    const timer = setTimeout(resolve, patience);
+    const done = () => { if (over) return; over = true; clearTimeout(timer); if (held) quiet.release(); resolve(); };
+    // One that turns up after the wait still stops the game, wherever it has got to.
     const started = () => { if (over || held) return; held = true; clearTimeout(timer); quiet.hold(); };
     try { request({ started, done }); } catch { done(); }
   });

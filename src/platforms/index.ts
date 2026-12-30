@@ -1,32 +1,18 @@
 import type { Platform } from '../systems/platform';
 import { adBreak, type Quiet } from './adbreak';
+import { loadScript } from './script';
 
 /**
- * Adapters for game portals. Each is a thin wrapper round the portal's own script and is used only in a build
- * made for it: `VITE_PORTAL=poki npm run build`. YouTube has rules of its own and is in youtube.ts. They have been tested against stand-ins, not the live services:
- * a portal account, its game id and its review are still needed, and its current documents should be checked first.
+ * Adapters for the smaller portals. Each is a thin wrapper round the portal's own script and is used only in a build
+ * made for it: `VITE_PORTAL=poki npm run build`. CrazyGames and YouTube have files of their own. These two have been
+ * tested only against stand-ins, so check the portal's current documents first.
  */
-export type Portal = 'crazygames' | 'poki' | 'gamedistribution';
+export type Portal = 'poki' | 'gamedistribution';
 export interface PortalOptions { quiet: Quiet; gameId?: string; load?: (src: string) => Promise<void>; root?: Record<string, any> }
-
-const loadScript = (src: string) => new Promise<void>((done, fail) => {
-  const s = document.createElement('script');
-  s.src = src; s.onload = () => done(); s.onerror = () => fail(new Error(`Could not load ${src}`));
-  document.head.append(s);
-});
 
 type Adapter = (o: Required<Omit<PortalOptions, 'gameId'>> & { gameId: string }) => Promise<Partial<Platform>>;
 
 const ADAPTERS: Record<Portal, Adapter> = {
-  async crazygames({ quiet, load, root }) {
-    await load('https://sdk.crazygames.com/crazygames-sdk-v3.js');
-    const sdk = root.CrazyGames.SDK;
-    await sdk.init();
-    return {
-      ready: () => sdk.game.loadingStop?.(), gameplayStart: () => sdk.game.gameplayStart(), gameplayStop: () => sdk.game.gameplayStop(),
-      breakpoint: () => adBreak(quiet, ({ started, done }) => sdk.ad.requestAd('midgame', { adStarted: started, adFinished: done, adError: done })),
-    };
-  },
   async poki({ quiet, load, root }) {
     await load('https://game-cdn.poki.com/scripts/v2/poki-sdk.js');
     const sdk = root.PokiSDK;

@@ -86,11 +86,12 @@ A tick means that the level is built and that, on its final version, all of thes
 | Check | Result |
 | --- | --- |
 | `npm run typecheck` | clean |
-| `npm test` | 433 of 433 passed |
+| `npm test` | 435 of 435 passed |
 | `npm run probe -- --bare --shaky` | 40 of 40 won with all gems; none won without drawing; 40 of 40 won with shaky lines |
 | `npm run test:e2e` | passed: 40 levels in landscape; touch, turning the phone, pause, loss, flags, hint, win, menus, modes, saving |
 | `npm run test:e2e:portrait` | passed: 40 levels on an upright phone screen |
 | `node scripts/youtube-test.mjs` | passed: start order, saving, mute, pause, screen shapes, security policy, against a stand-in |
+| `node scripts/crazygames-test.mjs` | passed: first visit, saving, mute, adverts, text size, against a stand-in and their real SDK in local mode |
 | `npm run build` and the four portal builds | all build; 1.5 MB of script, 438 kB compressed |
 | Work per frame, six large levels | 0.1 ms typical, 1.4 ms at worst, on the development machine, without drawing to the screen |
 | Picture memory over all 40 levels | 51 to 68 MB |
@@ -114,12 +115,12 @@ is within 8 px of the intended one, they swap in the exact line, because recorde
 - **Not tried by players.** The recorded runs prove that every level can be won, not that it is fun or fair in difficulty.
 - **Not tried on physical phones, Safari or Firefox.** Tests use Chromium with software graphics, so real frame rates are unknown.
 - **Sound has not been judged by ear.**
-- Portal adapters have been tested only against stand-ins, not the live services.
+- No portal adapter has been tried on its live service. CrazyGames' has run with their real SDK in local mode; the others only against stand-ins.
 - On an upright phone, many lines need the wide view (the magnifier button) or drawing on past the edge.
 - A level could still hold a spot where a player gets stuck but not lost. Restart and "back to flag" always work.
 - Daily roads are chains of ready-made stretches. Every stretch is tested, and 21 whole days were solved, but not every day.
 - Matter.js is in the build twice, because Phaser carries its own copy.
-- Saves live in one browser and do not sync, except through YouTube's own storage.
+- Saves live in one browser and do not sync, except through YouTube's or CrazyGames' own storage.
 - The name is close to existing games. See [IP.md](IP.md).
 
 ## Next
@@ -127,7 +128,8 @@ is within 8 px of the intended one, they swap in the exact line, because recorde
 1. Play-test on real Android and iOS devices. Watch where people get stuck, then tune difficulty, sound and frame rate.
 2. Settle the name.
 3. Ask YouTube for Playables access, then follow [YOUTUBE.md](YOUTUBE.md).
-4. Open other portal accounts, check each SDK's current documents, and test the adapters in their sandboxes.
+4. Submit to CrazyGames, following [CRAZYGAMES.md](CRAZYGAMES.md).
+5. Open other portal accounts, check each SDK's current documents, and test the adapters in their sandboxes.
 
 ## Main files changed
 

@@ -5,10 +5,12 @@ import './style.css';
 import { FONT, GAME_TITLE } from './config';
 import { audio } from './audio/AudioEngine';
 import { connect, type Portal } from './platforms';
+import { connectCrazyGames } from './platforms/crazygames';
 import { connectYouTube } from './platforms/youtube';
 import { drawCurve } from './systems/Drawing';
 import { platform, usePlatform } from './systems/platform';
-import { loadSave } from './systems/save';
+import { loadSave, save } from './systems/save';
+import { LEVELS } from './levels';
 import { AboutScene } from './scenes/AboutScene';
 import { DailyScene } from './scenes/DailyScene';
 import { GameScene } from './scenes/GameScene';
@@ -22,7 +24,7 @@ import { pixelRatio } from './utils/view';
 async function start(): Promise<void> {
   document.title = GAME_TITLE;
   let game: Phaser.Game | null = null;
-  const portal = import.meta.env.VITE_PORTAL as Portal | 'youtube' | undefined;
+  const portal = import.meta.env.VITE_PORTAL as Portal | 'youtube' | 'crazygames' | undefined;
   // The game stops outright while a portal has the screen: no movement, sound, drawing or touch gets through.
   // An advert and a pause may overlap, so the holds are counted.
   let holds = 0;
@@ -39,6 +41,7 @@ async function start(): Promise<void> {
   const quiet = { hold: () => { if (holds++ === 0) { audio.hush(true); still(); } }, release: () => { if (holds > 0 && --holds === 0) { audio.hush(false); still(); } } };
   // The comparison is settled when building, so each portal's code is only in its own build.
   if (import.meta.env.VITE_PORTAL === 'youtube') usePlatform(await connectYouTube({ quiet, mute: (on) => audio.mute(on) }));
+  else if (import.meta.env.VITE_PORTAL === 'crazygames') usePlatform(await connectCrazyGames({ quiet, mute: (on) => audio.mute(on) }));
   else if (portal) usePlatform(await connect(portal as Portal, { quiet, gameId: import.meta.env.VITE_PORTAL_GAME_ID }));
   loadSave();
   // Text is drawn to a canvas, so the font has to be there first; a slow font must not hold up the game.
@@ -58,7 +61,6 @@ async function start(): Promise<void> {
     input: { activePointers: 4 },
     audio: { noAudio: true },
     banner: false,
-    scene: [MenuScene, WorldsScene, LevelsScene, GameScene, DailyScene, SkinsScene, SettingsScene, AboutScene],
   });
 
   let timer = 0;
@@ -77,6 +79,9 @@ async function start(): Promise<void> {
   window.addEventListener('orientationchange', refit);
   const made = game;
   made.events.once('ready', () => {
+    for (const [key, scene] of Object.entries({ Menu: MenuScene, Worlds: WorldsScene, Levels: LevelsScene, Game: GameScene, Daily: DailyScene, Skins: SkinsScene, Settings: SettingsScene, About: AboutScene })) made.scene.add(key, scene);
+    if (platform.straightIn && !Object.keys(save.results.classic).length) made.scene.start('Game', { mode: 'classic', levelId: LEVELS[0].id });
+    else made.scene.start('Menu');
     // Only once the first screen is up and has faded in can anything be pressed.
     const look = () => {
       const [front] = made.scene.getScenes(true);

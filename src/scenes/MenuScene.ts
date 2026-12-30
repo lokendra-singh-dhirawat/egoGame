@@ -13,7 +13,7 @@ import { Button, title } from '../ui/widgets';
 import { BaseScene } from './BaseScene';
 
 export class MenuScene extends BaseScene {
-  private egg!: EggView;
+  private egg: EggView | null = null;
 
   constructor() { super('Menu'); }
 
@@ -28,16 +28,16 @@ export class MenuScene extends BaseScene {
     const nest = (paint: typeof paintNestBack, name: string) => picture(this, ex, ey - 82, name, NEST_PIC * 2, NEST_PIC * 2, (c) => { c.scale(2, 2); paint(c); });
     nest(paintNestBack, 'big-nest-back');
     const skin = skinById(save.skin);
-    this.egg = new EggView(this, ex, ey - 100, skin, 3.1);
-    this.egg.feel('idle');
+    const egg = this.egg = new EggView(this, ex, ey - 100, skin, 3.1);
+    egg.feel('idle');
     nest(paintNestFront, 'big-nest-front');
-    this.egg.root.setInteractive({ hitArea: { x: -75, y: -85, width: 150, height: 160 }, hitAreaCallback: (a: { x: number; y: number; width: number; height: number }, x: number, y: number) => x > a.x && x < a.x + a.width && y > a.y && y < a.y + a.height, useHandCursor: true });
-    this.egg.root.on('pointerdown', () => {
+    egg.root.setInteractive({ hitArea: { x: -75, y: -85, width: 150, height: 160 }, hitAreaCallback: (a: { x: number; y: number; width: number; height: number }, x: number, y: number) => x > a.x && x < a.x + a.width && y > a.y && y < a.y + a.height, useHandCursor: true });
+    egg.root.on('pointerdown', () => {
       audio.unlock(); audio.play('chirp');
-      this.egg.feel('joy', 0.9);
-      this.tweens.add({ targets: this.egg.root, y: ey - 160, duration: 190, yoyo: true, ease: 'Quad.out' });
+      egg.feel('joy', 0.9);
+      this.tweens.add({ targets: egg.root, y: ey - 160, duration: 190, yoyo: true, ease: 'Quad.out' });
     });
-    this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.egg.lookAt(p.x / this.view.zoom - ex, p.y / this.view.zoom - (ey - 120)));
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => egg.lookAt(p.x / this.view.zoom - ex, p.y / this.view.zoom - (ey - 120)));
 
     const next = LEVELS.find((l) => !save.results.classic[l.id]), started = Object.keys(save.results.classic).length > 0;
     const bx = portrait ? cx : cx + 265, by = portrait ? h * 0.63 : h * 0.375, step = portrait ? Math.min(128, h * 0.092) : 116;

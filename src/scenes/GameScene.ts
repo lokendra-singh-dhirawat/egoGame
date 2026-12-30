@@ -69,6 +69,10 @@ export class GameScene extends BaseScene<GameArgs> {
   private dustIn = 0;
   private stillFor = 0;
   private warnedLoose = false;
+  /** Whether the portal has been told that play is on. */
+  private told = false;
+  /** Waiting to hear whether there is an advert. */
+  private asking = false;
   private debris: Phaser.GameObjects.GameObject[] = [];
   /** What to show once a run has ended; kept so that a resize can show it again. */
   private ending: (() => void) | null = null;
@@ -81,17 +85,16 @@ export class GameScene extends BaseScene<GameArgs> {
     this.sim = new Simulation(this.level, mode === 'perfect');
     this.drawing = new Drawing(this.level, mode === 'challenge' ? INK_RULES.tight : INK_RULES.normal);
     this.journey = new Journey(this.level);
-    Object.assign(this, { phase: again ? 'play' : 'intro', intro: 0, tool: 'pencil', pointer: null, dialog: null, tip: null, paused: false, lag: 0, failures: 0, lives: LIVES, hintShown: false, waited: 0, shownDamage: 0, wetSize: 0, stillFor: 0, warnedLoose: false, ending: null, debris: [] });
+    Object.assign(this, { phase: again ? 'play' : 'intro', intro: 0, tool: 'pencil', pointer: null, dialog: null, tip: null, paused: false, lag: 0, failures: 0, lives: LIVES, hintShown: false, waited: 0, shownDamage: 0, wetSize: 0, stillFor: 0, warnedLoose: false, told: false, asking: false, ending: null, debris: [] });
     save.stats.launches++;
 
     audio.playMusic(this.level.theme);
     this.controls = new Controls(this, (p) => ({ x: p.x / this.view.zoom, y: p.y / this.view.zoom }));
     this.layout();
     this.bindInput();
-    platform.gameplayStart();
     const away = () => { if (this.phase === 'play' || this.phase === 'intro') this.openPause(); };
     this.game.events.on('hidden', away); this.game.events.on('held', away);
-    this.events.once('shutdown', () => { this.game.events.off('hidden', away); this.game.events.off('held', away); audio.roll(0); platform.gameplayStop(); this.world.destroy(); });
+    this.events.once('shutdown', () => { this.game.events.off('hidden', away); this.game.events.off('held', away); audio.roll(0); if (this.told) platform.gameplayStop(); this.world.destroy(); });
   }
 
   /** Rebuilds the picture for the new window; the level carries on where it was. */
@@ -235,6 +238,9 @@ export class GameScene extends BaseScene<GameArgs> {
     if (!this.hud || !this.egg.root.active) return;
     const dt = Math.min(ms, 50) / 1000;
     const wish = this.controls.read(dt, !this.dialog);
+    // Portals want to know when someone is really playing: not in menus, nor while a result is on show.
+    const playing = this.phase === 'play' && !this.paused && !this.dialog;
+    if (playing !== this.told) { this.told = playing; if (playing) platform.gameplayStart(); else platform.gameplayStop(); }
     if (this.paused) { audio.roll(0); return; }
     if (this.phase === 'intro') this.playIntro(dt, wish.move !== 0 || wish.hop);
     else if (this.phase === 'play') { this.sim.controls = wish; if (wish.move) this.hideTip(); this.advance(dt); }
@@ -329,6 +335,7 @@ export class GameScene extends BaseScene<GameArgs> {
     book[key] = result;
     save.stats.wins++; save.stats.ink += now.ink; save.stats.seconds += now.time;
     persist();
+    platform.progress(Math.round((Object.keys(save.results.classic).length / LEVELS.length) * 100));
     const fresh = SKINS.find((s) => isUnlocked(s, save) && !before.has(s.id));
 
     const { egg } = this, home = { x: level.nest.x, y: level.nest.y - 36 }, turn = Math.round(sim.egg.angle / (Math.PI * 2)) * Math.PI * 2, from = { ...sim.egg.position }, tilt = sim.egg.angle;
@@ -345,7 +352,7 @@ export class GameScene extends BaseScene<GameArgs> {
     const open = next && (mode === 'classic' || save.results.classic[next.id]);
     this.dialog = winDialog(this, this.view, this.level, run, goals, score, best, outfit, {
       again: () => this.restart(), levels: () => this.leave(),
-      next: open ? () => { void platform.breakpoint().then(() => this.go('Game', { mode, levelId: next.id })); } : null,
+      next: open ? () => this.onward({ mode, levelId: next.id }) : null,
       last: mode !== 'daily' && !next,
       share: mode === 'daily' && platform.sharing ? () => void this.share(starsOf(goals), score) : null,
     });
@@ -415,6 +422,14 @@ export class GameScene extends BaseScene<GameArgs> {
     this.tweens.add({ targets: yolk, scaleX: { from: 0, to: yolk.scaleX }, scaleY: { from: 0, to: yolk.scaleY }, duration: 420, ease: 'Back.out' });
   }
 
+  /** On to the next level. Nothing can be pressed until the portal has said whether it has an advert to show. */
+  private onward(to: object): void {
+    if (this.asking) return;
+    this.asking = true;
+    this.input.enabled = false;
+    void platform.breakpoint().then(() => { this.input.enabled = true; this.go('Game', to); });
+  }
+
   private leave(): void {
     if (this.args.mode === 'daily') this.go('Daily');
     else this.go('Levels', { mode: this.args.mode, world: WORLDS.findIndex((w) => w.levels.includes(this.level)) });
@@ -439,7 +454,6 @@ export class GameScene extends BaseScene<GameArgs> {
     this.controls.release();
     if (this.pointer !== null) { this.pointer = null; this.drawing.end(); this.inkChanged(); }
     audio.roll(0);
-    platform.gameplayStop();
     const { mode, day } = this.args, had = mode === 'daily' ? save.daily[day!] : save.results[mode][this.level.id];
     this.dialog = pauseDialog(this, this.view, this.level, had?.goals ?? 0, {
       resume: () => this.closePause(), restart: () => this.restart(), levels: () => this.leave(),
@@ -453,6 +467,5 @@ export class GameScene extends BaseScene<GameArgs> {
     this.dialog?.close();
     this.dialog = null;
     this.controls.release();
-    platform.gameplayStart();
   }
 }
