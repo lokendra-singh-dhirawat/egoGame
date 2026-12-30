@@ -109,7 +109,7 @@ async function cover(name, w, h) {
 }
 
 /** Four moments, each with a line being drawn, played by the levels' recorded winning runs. */
-const CLIPS = [['farm-2', 0, 1.0], ['volcano-4', 1, 1.0], ['forest-5', 1, 1.0], ['snow-6', 1, 1.0]], CLIP = Math.round(4.1 * FPS);
+const CLIPS = [['farm-3', 0, 2.1], ['volcano-4', 1, 1.0], ['forest-5', 1, 1.0], ['snow-6', 1, 1.0]], CLIP = Math.round(4.1 * FPS);
 async function clip(w, h, [id, nth, lead]) {
   const { browser, page } = await open(w, h, id), tape = tapes[id], from = Math.max(0, tape.ink[nth][0] - Math.round(lead * 5)), shots = [];
   await page.evaluate(({ tape, from }) => {

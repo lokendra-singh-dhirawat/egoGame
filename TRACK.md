@@ -24,8 +24,8 @@ A tick means that the level is built and that, on its final version, all of thes
 | Done | Id | Old level | New level | Look | Map | Dangers and machinery | Lines | Flags | Run |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [x] | `farm-1` | First Tumble | **First Roll** | farm, noon | 4600×1300 | chomper, spring, water, spikes | 2 | 2 | 15 s |
-| [x] | `farm-2` | Mind the Gap | **Bee Meadow** | garden, dawn | 4100×1350 | bee, moving platform, spring | 1 | 1 | 14 s |
-| [x] | `farm-3` | Step Up | **Snapdragon Lane** | garden, noon | 4300×1450 | chomper, moving platform | 1 | 2 | 18 s |
+| [x] | `farm-2` | Mind the Gap | **Bee Meadow** | garden, dawn | 4800×1300 | spring, water, bee | 1 | 3 | 13 s |
+| [x] | `farm-3` | Step Up | **Snapdragon Lane** | garden, noon | 4700×1400 | chomper, spring, geyser, spikes | 1 | 4 | 13 s |
 | [x] | `farm-4` | Whoa There! | **Windmill Falls** | falls, noon | 3900×1800 | frog, beetle, waterfall, water, spikes | 1 | 1 | 23 s |
 | [x] | `farm-5` | Rocky Road | **Pumpkin Patch** | farm, dusk | 4200×1500 | nut, beetle, spring, gate, crumbling floor, crate | 2 | 2 | 18 s |
 | [x] | `farm-6` | Down the Chimney | **Beeline** | garden, dusk | 5000×1400 | wasp, beetle, swarm, moving platform, water | 2 | 2 | 24 s |
@@ -107,6 +107,7 @@ is within 8 px of the intended one, they swap in the exact line, because recorde
 - Scenery was never freed, and reached about 800 MB after all 40 levels.
 - In Harvest Night, the gate's plate was on the high road only, so the low road could be a dead end.
 - The YouTube build broke several of YouTube's rules; it now has its own module, tests and packaging. See [YOUTUBE.md](YOUTUBE.md).
+- Simulated clumsy players lost about 18 eggs each on level 2 and 11 on level 3, mostly to moving platforms. Both were rebuilt; now it is about one or fewer.
 - Hints for straight bridges showed a single dot instead of the whole line.
 - Raised mushrooms could be raced over at full speed; the two in the first level are now level with the ground.
 - Leaving the menu while it faded in left the loading picture up for good.

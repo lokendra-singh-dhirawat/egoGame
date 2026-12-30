@@ -14,24 +14,24 @@
   "seconds": 15.3
  },
  "farm-2": {
-  "keys": "rrrrrrrrrlllrR.rrRrrrRrrrrrrRrrrrrLlrlrrrrrrrrrrrl.RrrRrllrlrrrrLl.rrr",
+  "keys": "rrrrrrrrrrrrl..l.rRrrrrrrrrlrRrrrrrRrrrRrrrRrrrrrrrrrrrrrrrr.l.r",
   "ink": [
    [
-    45,
+    35,
     0
    ]
   ],
-  "seconds": 14
+  "seconds": 12.8
  },
  "farm-3": {
-  "keys": "rrrrrrrrrrrllrRlr.Rrrrrrrrlr.lRrrrRrrrrrrrrllLl.rRrlrrRl.llRr.lRrrrrrLllrL..lRrrrrrrrlrr",
+  "keys": "rrrrrrrRrrrl.Lr.rrrrrrrrrRrrrRrlrrRrrrrrRrrllrrrrrrRrrlrrrrR.rrlrr",
   "ink": [
    [
-    30,
+    25,
     0
    ]
   ],
-  "seconds": 17.6
+  "seconds": 13.1
  },
  "farm-4": {
   "keys": "rrrrrrrrrrrrrrrrll.llLL.llRrRrrRrrRrrrRrRrrrL.l.Rrrr.rrrrRrrlrrrRrrRl..LllL..lL..L..lL.rL..rL..L..lL...L...Rr.lrr",
